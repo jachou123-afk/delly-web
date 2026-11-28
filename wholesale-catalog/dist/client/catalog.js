@@ -567,7 +567,7 @@
     const table = element('table', 'stock-values');
     table.setAttribute('aria-label', '現貨報價');
     const headings = table.createTHead().insertRow();
-    for (const label of ['數量', '單價', '總價']) {
+    for (const label of ['數量', '單價']) {
       const heading = element('th', '', label);
       heading.scope = 'col';
       headings.append(heading);
@@ -576,19 +576,10 @@
     for (const tier of product.tiers) {
       const row = rows.insertRow();
       const quantity = tier.consult ? '其他數量' : formatAmount.format(tier.quantity) + ' ' + product.unit;
+      const unitPrice = tier.consult ? '請洽詢' : 'NT$' + formatAmount.format(tier.unitPrice);
       const heading = element('th', '', quantity);
       heading.scope = 'row';
-      row.append(heading);
-      if (tier.consult) {
-        const inquiry = element('td', '', '請洽詢');
-        inquiry.colSpan = 2;
-        row.append(inquiry);
-      } else {
-        row.append(
-          element('td', 'stock-tier-unit', 'NT$' + formatAmount.format(tier.unitPrice)),
-          element('td', 'stock-tier-total', 'NT$' + formatAmount.format(tier.total)),
-        );
-      }
+      row.append(heading, element('td', 'stock-tier-unit', unitPrice));
     }
     return table;
   }
