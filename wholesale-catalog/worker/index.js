@@ -2,6 +2,7 @@ import { AdSelectionZipError, makeAdSelectionZip } from './ad-selection-zip.js';
 import { adCoverOverlaps } from './ad-cover-overlap.js';
 import { internalProductSearch } from './internal-product-index.js';
 import { stockProductIndex } from './stock-product-index.js';
+import { withAvailableStock } from './stock-availability.js';
 
 const queuePath = '/api/ad-selections';
 const productSearchPath = '/api/product-search';
@@ -296,7 +297,7 @@ export function createWorker(loadCatalog = loadAssetCatalog) {
         if (request.method !== 'GET') return json({ error: '不支援的操作。' }, 405, { Allow: 'GET' });
         const data = isStock ? stockProductIndex : internalProductSearch;
         if (!data) return json({ error: '商品資料暫時無法使用。' }, 503);
-        return json(data);
+        return json(isStock ? await withAvailableStock(data, env) : data);
       }
       if (url.pathname !== queuePath && !url.pathname.startsWith(queuePath + '/')) {
         if (!env.ASSETS) return new Response('Catalog assets unavailable', { status: 503 });

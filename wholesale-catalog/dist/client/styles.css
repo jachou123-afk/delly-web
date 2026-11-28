@@ -100,12 +100,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .quote-metric:last-child dd { color: var(--blue); font-weight: 900; }
 .stock-values { width: 100%; border-collapse: collapse; font-size: .875rem; line-height: 1.25; font-variant-numeric: tabular-nums; text-align: start; }
 .stock-values th, .stock-values td { padding: .22rem .18rem; white-space: nowrap; }
+.stock-values th { text-align: start; }
 .stock-values tr > :first-child { padding-inline-start: 0; }
-.stock-values tr > :last-child { padding-inline-end: 0; }
+.stock-values .stock-tier-unit, .stock-values .stock-inventory { text-align: end; }
+.stock-values .stock-inventory { padding-inline-end: 0; }
+.stock-values td.stock-inventory { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; font-weight: 800; }
 .stock-values thead { color: var(--muted); }
 .stock-values tbody th { font-weight: 700; }
 .stock-values tbody tr + tr { border-top: 1px solid var(--line); }
-.stock-tier-unit { color: var(--blue); font-weight: 900; }
+.stock-values td.stock-tier-unit { color: var(--blue); font-weight: 900; }
 .quote-row .stock-values { border-top: 1px solid var(--line); align-self: start; }
 .stock-detail-actions { grid-template-columns: 1fr; max-width: 13rem; }
 .quote-draft-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .3rem; }

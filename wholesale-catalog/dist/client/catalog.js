@@ -567,26 +567,45 @@
     const table = element('table', 'stock-values');
     table.setAttribute('aria-label', '現貨報價');
     const headings = table.createTHead().insertRow();
-    for (const label of ['數量', '單價']) {
-      const heading = element('th', '', label);
+    for (const [label, className] of [['數量', ''], ['單價', 'stock-tier-unit'], ['庫存', 'stock-inventory']]) {
+      const heading = element('th', className, label);
       heading.scope = 'col';
       headings.append(heading);
     }
     const rows = table.createTBody();
-    for (const tier of product.tiers) {
+    for (const [index, tier] of product.tiers.entries()) {
       const row = rows.insertRow();
       const quantity = tier.consult ? '其他數量' : formatAmount.format(tier.quantity) + ' ' + product.unit;
       const unitPrice = tier.consult ? '請洽詢' : 'NT$' + formatAmount.format(tier.unitPrice);
       const heading = element('th', '', quantity);
       heading.scope = 'row';
       row.append(heading, element('td', 'stock-tier-unit', unitPrice));
+      if (index === 0) {
+        const known = hasStockQuantity(product);
+        const inventory = element('td', 'stock-inventory', known ? formatAmount.format(product.availableQuantity) : '—');
+        inventory.rowSpan = product.tiers.length;
+        if (!known) inventory.setAttribute('aria-label', '庫存未確認');
+        row.append(inventory);
+      }
     }
     return table;
   }
 
-  function stockSnapshotLabel(stock) {
-    return 'ERP 快照 ' + stock.checkedAtLabel + ' · 核對時可售達 ' +
-      formatAmount.format(stock.stockThreshold) + ' ' + stock.stockThresholdUnit;
+  function hasStockQuantity(product) {
+    return Number.isSafeInteger(product.availableQuantity) && product.availableQuantity >= 0;
+  }
+
+  function stockInventoryLabel(stock) {
+    const timestamp = typeof stock.inventoryUpdatedAt === 'string' ? Date.parse(stock.inventoryUpdatedAt) : NaN;
+    if (Number.isFinite(timestamp)) {
+      const time = new Intl.DateTimeFormat('zh-TW', {
+        timeZone: 'Asia/Taipei',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).format(timestamp);
+      return '庫存更新 ' + time + '（台灣時間）';
+    }
+    return stock.products.some(hasStockQuantity) ? '庫存更新時間未提供' : '庫存暫無同步資料';
   }
 
   const stockAlbumCategories = new Map([
@@ -601,7 +620,7 @@
   }
 
   function stockHome(stock, hero) {
-    hero.append(element('p', 'catalog-date', stockSnapshotLabel(stock)));
+    hero.append(element('p', 'catalog-date', stockInventoryLabel(stock)));
     const catalog = element('section', 'catalog shell');
     catalog.setAttribute('aria-label', '現貨搜尋和分類');
     const controls = element('div', 'controls');
@@ -665,7 +684,7 @@
     info.append(element('p', 'card-meta', '現貨庫存'), element('h1', '', product.name), quote);
     const entries = [
       ['商品貨號', product.sku], ['相簿分類', stockAlbumLabel(product)],
-      ['計價單位', product.unit], ['庫存核對', stockSnapshotLabel(stock)],
+      ['計價單位', product.unit], ['庫存資訊', stockInventoryLabel(stock)],
     ];
     if (product.variant) entries.splice(1, 0, ['規格', product.variant]);
     info.append(element('h2', '', '商品資訊'), factList(entries));
