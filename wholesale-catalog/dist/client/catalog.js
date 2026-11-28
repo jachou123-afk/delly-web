@@ -573,8 +573,8 @@
         value.textContent = '請洽詢';
       } else {
         value.append(
-          element('span', 'stock-tier-total', 'NT$' + formatAmount.format(tier.total)),
-          element('small', 'stock-tier-unit', 'NT$' + formatAmount.format(tier.unitPrice) + '／' + product.unit),
+          element('small', 'stock-tier-unit', '單價 NT$' + formatAmount.format(tier.unitPrice) + '／' + product.unit),
+          element('span', 'stock-tier-total', '總價 NT$' + formatAmount.format(tier.total)),
         );
       }
       metric.append(element('dt', '', quantity), value);
