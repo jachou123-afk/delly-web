@@ -26,7 +26,7 @@ export async function withAvailableStock(catalog, env) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Catalog-Stock-Token': token },
       body: JSON.stringify({ skus: catalog.products.map(({ sku }) => sku) }),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(5500),
     });
     if (!response.ok) return unavailable;
