@@ -588,12 +588,23 @@
       formatAmount.format(stock.stockThreshold) + ' ' + stock.stockThresholdUnit;
   }
 
+  const stockAlbumCategories = new Map([
+    ['mini', '迷你機'],
+    ['standard4', '標準台／大4格機'],
+    ['standard-plus', '標準台以上'],
+    ['licensed', '正版授權'],
+  ]);
+
+  function stockAlbumLabel(product) {
+    return stockAlbumCategories.get(product.albumCategory) ?? '相簿分類待確認';
+  }
+
   function stockHome(stock, hero) {
     hero.append(element('p', 'catalog-date', stockSnapshotLabel(stock)));
     const catalog = element('section', 'catalog shell');
     catalog.setAttribute('aria-label', '現貨搜尋和分類');
     const controls = element('div', 'controls');
-    const { search, input } = searchField('搜尋品名或貨號，空格分隔', '搜尋現貨品名或貨號，空格分隔關鍵字');
+    const { search, input } = searchField('搜尋品名、貨號或相簿分類', '搜尋現貨品名、貨號或相簿分類');
     const filters = element('div', 'filters');
     filters.setAttribute('aria-label', '現貨分類');
     controls.append(search, filters);
@@ -608,18 +619,18 @@
     let selected = '';
     function renderResults() {
       const terms = searchTerms(input.value);
-      const results = stock.products.filter((product) => (!selected || product.sku.startsWith(selected)) &&
-        matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') }, terms));
+      const results = stock.products.filter((product) => (!selected || product.albumCategory === selected) &&
+        matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms));
       list.replaceChildren(...results.map((product) => catalogRow(product, {
-        href: stockUrl(product.sku), code: product.sku, badge: product.sku[0] + ' 類',
+        href: stockUrl(product.sku), code: product.sku, badge: stockAlbumLabel(product),
         values: stockValues(product),
       })));
       summary.textContent = '共 ' + results.length + ' 款現貨樣板商品';
       sheet.hidden = results.length === 0;
       empty.hidden = results.length > 0;
     }
-    for (const category of ['', 'G', 'K']) {
-      const button = element('button', 'filter', category ? category + ' 類' : '全部');
+    for (const [category, label] of [['', '全部'], ...stockAlbumCategories]) {
+      const button = element('button', 'filter', label);
       button.type = 'button';
       button.setAttribute('aria-pressed', String(!category));
       button.addEventListener('click', () => {
@@ -652,7 +663,8 @@
     quote.append(stockValues(product));
     info.append(element('p', 'card-meta', '現貨庫存'), element('h1', '', product.name), quote);
     const entries = [
-      ['商品貨號', product.sku], ['計價單位', product.unit], ['庫存核對', stockSnapshotLabel(stock)],
+      ['商品貨號', product.sku], ['相簿分類', stockAlbumLabel(product)],
+      ['計價單位', product.unit], ['庫存核對', stockSnapshotLabel(stock)],
     ];
     if (product.variant) entries.splice(1, 0, ['規格', product.variant]);
     info.append(element('h2', '', '商品資訊'), factList(entries));
