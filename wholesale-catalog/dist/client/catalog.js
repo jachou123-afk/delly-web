@@ -564,23 +564,33 @@
   }
 
   function stockValues(product) {
-    const list = element('dl', 'quote-values stock-values');
+    const table = element('table', 'stock-values');
+    table.setAttribute('aria-label', '現貨報價');
+    const headings = table.createTHead().insertRow();
+    for (const label of ['數量', '單價', '總價']) {
+      const heading = element('th', '', label);
+      heading.scope = 'col';
+      headings.append(heading);
+    }
+    const rows = table.createTBody();
     for (const tier of product.tiers) {
-      const metric = element('div', 'quote-metric');
+      const row = rows.insertRow();
       const quantity = tier.consult ? '其他數量' : formatAmount.format(tier.quantity) + ' ' + product.unit;
-      const value = element('dd');
+      const heading = element('th', '', quantity);
+      heading.scope = 'row';
+      row.append(heading);
       if (tier.consult) {
-        value.textContent = '請洽詢';
+        const inquiry = element('td', '', '請洽詢');
+        inquiry.colSpan = 2;
+        row.append(inquiry);
       } else {
-        value.append(
-          element('small', 'stock-tier-unit', '單價 NT$' + formatAmount.format(tier.unitPrice) + '／' + product.unit),
-          element('span', 'stock-tier-total', '總價 NT$' + formatAmount.format(tier.total)),
+        row.append(
+          element('td', 'stock-tier-unit', 'NT$' + formatAmount.format(tier.unitPrice)),
+          element('td', 'stock-tier-total', 'NT$' + formatAmount.format(tier.total)),
         );
       }
-      metric.append(element('dt', '', quantity), value);
-      list.append(metric);
     }
-    return list;
+    return table;
   }
 
   function stockSnapshotLabel(stock) {
