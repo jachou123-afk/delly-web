@@ -99,9 +99,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .quote-metric small { display: inline-block; white-space: nowrap; color: var(--muted); font-size: .79rem; font-weight: 600; }
 .quote-metric:last-child dd { color: var(--blue); font-weight: 900; }
 .stock-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.stock-tier-quantity { margin-inline-end: .45rem; }
-.stock-tier-unit { white-space: nowrap; }
-.stock-tier-total { display: block; color: var(--blue); }
+.stock-tier-total { display: block; color: var(--blue); font-weight: 900; white-space: nowrap; }
 .stock-detail-actions { grid-template-columns: 1fr; max-width: 13rem; }
 .quote-draft-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .3rem; }
 .quote-draft-controls > select,

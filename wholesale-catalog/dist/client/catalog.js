@@ -567,17 +567,17 @@
     const list = element('dl', 'quote-values stock-values');
     for (const tier of product.tiers) {
       const metric = element('div', 'quote-metric');
+      const quantity = tier.consult ? '其他數量' : formatAmount.format(tier.quantity) + ' ' + product.unit;
       const value = element('dd');
       if (tier.consult) {
         value.textContent = '請洽詢';
       } else {
         value.append(
-          element('span', 'stock-tier-quantity', formatAmount.format(tier.quantity) + ' ' + product.unit),
-          element('span', 'stock-tier-unit', 'NT$' + formatAmount.format(tier.unitPrice) + '／' + product.unit),
-          element('span', 'stock-tier-total', '總額 NT$' + formatAmount.format(tier.total)),
+          element('span', 'stock-tier-total', 'NT$' + formatAmount.format(tier.total)),
+          element('small', 'stock-tier-unit', 'NT$' + formatAmount.format(tier.unitPrice) + '／' + product.unit),
         );
       }
-      metric.append(element('dt', '', tier.label), value);
+      metric.append(element('dt', '', quantity), value);
       list.append(metric);
     }
     return list;
