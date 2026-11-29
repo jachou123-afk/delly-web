@@ -583,10 +583,12 @@
     const rows = table.createTBody();
     for (const [index, tier] of product.tiers.entries()) {
       const row = rows.insertRow();
-      const quantity = tier.consult ? '其他數量' : formatAmount.format(tier.quantity) + ' ' + product.unit;
+      const quantity = tier.consult ? (product.tiers.length === 1 ? '—' : '其他數量') :
+        formatAmount.format(tier.quantity) + ' ' + product.unit;
       const unitPrice = tier.consult ? '請洽詢' : 'NT$' + formatAmount.format(tier.unitPrice);
       const heading = element('th', '', quantity);
       heading.scope = 'row';
+      if (tier.note) heading.append(element('small', 'stock-tier-note', tier.note));
       row.append(heading, element('td', 'stock-tier-unit', unitPrice));
       if (index === 0) {
         const known = hasStockQuantity(product);
@@ -624,7 +626,8 @@
   ]);
 
   function stockAlbumLabel(product) {
-    return stockAlbumCategories.get(product.albumCategory) ?? '相簿分類待確認';
+    return [product.albumCategory, ...(product.additionalAlbumCategories ?? [])]
+      .map((category) => stockAlbumCategories.get(category)).filter(Boolean).join('、') || '相簿分類待確認';
   }
 
   function stockSpecSummary(product) {
@@ -651,8 +654,11 @@
     if (product.variant && !product.name.includes(product.variant) && !specs.some((line) => line.includes(product.variant))) {
       specs.push(product.variant);
     }
-    const prices = product.tiers.map((tier) => tier.consult ? '其他數量請洽詢' :
-      `${tier.quantity}${product.unit}${tier.total}元（${tier.unitPrice}元/${product.unit}）`);
+    const prices = product.tiers.map((tier) => {
+      const price = tier.consult ? (product.tiers.length === 1 ? '價格請洽詢' : '其他數量請洽詢') :
+        `${tier.quantity}${product.unit}${tier.total}元（${tier.unitPrice}元/${product.unit}）`;
+      return tier.note ? `${price} ${tier.note}` : price;
+    });
     const sections = [[product.sku + ' ' + product.name, ...specs], prices, shipping];
     return sections.filter((lines) => lines.length).map((lines) => lines.join('\n')).join('\n\n');
   }
@@ -866,13 +872,15 @@
     list.setAttribute('role', 'list');
     sheet.append(list);
     const empty = element('p', 'empty', '找不到符合的現貨商品，試試其他關鍵字或分類。');
-    catalog.append(controls, summary, sheet, empty);
+    const more = element('button', 'button stock-load-more', '顯示更多');
+    more.type = 'button';
+    catalog.append(controls, summary, sheet, more, empty);
     let selected = '';
-    function renderResults() {
-      const terms = searchTerms(input.value);
-      const results = stock.products.filter((product) => (!selected || product.albumCategory === selected) &&
-        matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms));
-      list.replaceChildren(...results.map((product) => {
+    let results = [];
+    const stockPageSize = 60;
+    function appendResults() {
+      const visible = list.children.length;
+      list.append(...results.slice(visible, visible + stockPageSize).map((product) => {
         const quote = element('div', 'stock-row-quote');
         const actions = element('div', 'stock-row-actions');
         actions.append(stockImageButton(product), stockAdButton(product, 'button'), stockCardButton(product));
@@ -882,7 +890,18 @@
           values: quote, summary: stockSpecSummary(product), hasControls: true,
         });
       }));
-      summary.textContent = '共 ' + results.length + ' 款現貨樣板商品';
+      const remaining = results.length - list.children.length;
+      more.hidden = remaining === 0;
+      more.textContent = `顯示更多（剩 ${remaining} 款）`;
+    }
+    function renderResults() {
+      const terms = searchTerms(input.value);
+      results = stock.products.filter((product) => (!selected || product.albumCategory === selected ||
+        product.additionalAlbumCategories?.includes(selected)) &&
+        matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms));
+      list.replaceChildren();
+      appendResults();
+      summary.textContent = '共 ' + results.length + ' 款現貨商品';
       sheet.hidden = results.length === 0;
       empty.hidden = results.length > 0;
     }
@@ -897,6 +916,7 @@
       });
       filters.append(button);
     }
+    more.addEventListener('click', appendResults);
     input.addEventListener('input', renderResults);
     app.replaceChildren(hero, catalog);
     renderResults();

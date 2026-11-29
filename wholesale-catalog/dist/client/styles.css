@@ -124,6 +124,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .stock-values td.stock-inventory { white-space: normal; overflow-wrap: anywhere; vertical-align: middle; font-weight: 800; }
 .stock-values thead { color: var(--muted); }
 .stock-values tbody th { font-weight: 700; }
+.stock-tier-note { display: block; font-size: .8rem; font-weight: 600; white-space: normal; color: var(--muted); }
+.stock-load-more { margin: .8rem auto 0; }
 .stock-values tbody tr + tr { border-top: 1px solid var(--line); }
 .stock-values td.stock-tier-unit { color: var(--blue); font-weight: 900; }
 .stock-row-quote { min-width: 0; display: grid; gap: .35rem; align-self: start; border-top: 1px solid var(--line); }

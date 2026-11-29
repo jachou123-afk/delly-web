@@ -9,28 +9,34 @@ const source = JSON.parse((await readFile(input, 'utf8')).replace(/^\uFEFF/, '')
 const { checkedAt, checkedAtLabel, stockThreshold, stockThresholdUnit } = source;
 assert(source.version === 1 && Number.isFinite(Date.parse(checkedAt)) &&
   typeof checkedAtLabel === 'string' && checkedAtLabel.trim() &&
-  Number.isSafeInteger(stockThreshold) && stockThreshold > 0 && stockThresholdUnit === '件');
-assert(Array.isArray(source.products) && source.products.length > 0 && source.products.length <= 500,
-  '每份現貨目錄須有 1 到 500 款商品');
+  Number.isSafeInteger(stockThreshold) && stockThreshold >= 0 && stockThresholdUnit === '件');
+assert(Array.isArray(source.products) && source.products.length > 0 && source.products.length <= 1000,
+  '每份現貨目錄須有 1 到 1000 款商品');
 
 const cleanText = (text) => typeof text === 'string' && text.trim().length > 0 && !/[\x00-\x1f\x7f]/.test(text);
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const output = new URL('../dist/client/images/stock/', import.meta.url);
 const albumCategories = new Set(['mini', 'standard4', 'standard-plus', 'licensed']);
 const styleSpecLabels = new Set(['款式數量', '款式出貨', '款式說明']);
+const skuPattern = /^[A-Z]{1,5}\d+(?:-\d+)?$/;
 const ids = new Set();
 const count = {};
 const items = [];
 
 for (const row of source.products) {
-  const { sku, name, unit, variant, tiers, albumCategory, image, imageSha256, erpStyle,
-    gallery = [], specs = [], storage = 'bundle' } = row;
-  assert(typeof sku === 'string' && /^[DEGKS]\d{3,4}(?:-\d{1,3})?$/.test(sku) && !ids.has(sku),
+  const { sku, name, unit, variant, stockSku, tiers, albumCategory, image, imageSha256, erpStyle,
+    gallery = [], specs = [], storage = 'bundle', additionalAlbumCategories = [] } = row;
+  assert(typeof sku === 'string' && skuPattern.test(sku) && sku.length <= 60 && !ids.has(sku),
     '無效或重複的現貨貨號');
   ids.add(sku);
   count[sku[0]] = (count[sku[0]] ?? 0) + 1;
   assert(cleanText(name) && cleanText(unit) && (variant === undefined || cleanText(variant)), sku);
+  assert(stockSku === undefined || (typeof stockSku === 'string' && skuPattern.test(stockSku) &&
+    cleanText(variant) && sku.startsWith(stockSku + '-') && /^[0-9]+$/.test(sku.slice(stockSku.length + 1))), sku);
   assert(albumCategory === undefined || albumCategories.has(albumCategory), '無法辨識現貨相簿分類：' + sku);
+  assert(Array.isArray(additionalAlbumCategories) &&
+    additionalAlbumCategories.every((category) => albumCategories.has(category) && category !== albumCategory) &&
+    new Set(additionalAlbumCategories).size === additionalAlbumCategories.length, sku);
   assert(Array.isArray(gallery), '無效的現貨附圖清單：' + sku);
   assert(Array.isArray(specs) && specs.every((item) => cleanText(item?.label) && cleanText(item?.value)),
     '無效的現貨商品規格：' + sku);
@@ -40,15 +46,16 @@ for (const row of source.products) {
     : specs;
   assert(storage === 'bundle' || storage === 'r2', '無效的現貨照片儲存位置：' + sku);
   assert(Array.isArray(tiers) && (tiers.length === 1 || tiers.length === 2), sku);
-  const prices = tiers.map(({ label, quantity, unitPrice, total, consult }, index) => {
+  const prices = tiers.map(({ label, quantity, unitPrice, total, consult, note }, index) => {
     assert(label === (index === 0 ? '小量' : '大量') && typeof consult === 'boolean', sku);
+    assert(note === undefined || (cleanText(note) && note.length <= 140), sku);
     if (consult) {
       assert(quantity === null && unitPrice === null && total === null, sku);
     } else {
       assert(Number.isSafeInteger(quantity) && quantity > 0 && Number.isFinite(unitPrice) && unitPrice > 0 &&
         Number.isFinite(total) && total > 0 && Math.abs(quantity * unitPrice - total) < 0.000001, sku);
     }
-    return { label, quantity, unitPrice, total, consult };
+    return { label, quantity, unitPrice, total, consult, ...(note ? { note } : {}) };
   });
   const imageHashes = new Set();
   const images = [];
@@ -68,7 +75,9 @@ for (const row of source.products) {
     : './images/stock/' + filename);
   items.push({
     images, storage,
-    product: { sku, name, unit, ...(variant ? { variant } : {}), ...(albumCategory ? { albumCategory } : {}),
+    product: { sku, name, unit, ...(variant ? { variant } : {}), ...(stockSku ? { stockSku } : {}),
+      ...(albumCategory ? { albumCategory } : {}),
+      ...(additionalAlbumCategories.length ? { additionalAlbumCategories } : {}),
       ...(productSpecs.length ? { specs: productSpecs.map(({ label, value }) => ({ label, value })) } : {}),
       tiers: prices, image: cover, ...(details.length ? { galleryImages: details } : {}) },
   });
