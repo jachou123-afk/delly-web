@@ -127,7 +127,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .stock-values tbody tr + tr { border-top: 1px solid var(--line); }
 .stock-values td.stock-tier-unit { color: var(--blue); font-weight: 900; }
 .stock-row-quote { min-width: 0; display: grid; gap: .35rem; align-self: start; border-top: 1px solid var(--line); }
-.stock-row-quote .stock-ad-button { justify-self: end; min-height: 2.75rem; padding-inline: .65rem; font-size: .875rem; }
+.stock-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; }
+.stock-row-actions .button { min-height: 2.75rem; padding-inline: .55rem; font-size: .875rem; }
 .stock-detail-actions { grid-template-columns: 1fr; max-width: 13rem; }
 .quote-draft-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .3rem; }
 .quote-draft-controls > select,
@@ -189,6 +190,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .inquiry-cartons:invalid { border-color: #a63429; }
 .inquiry textarea { display: block; margin: .25rem 0 .75rem; width: 100%; resize: vertical; padding: .7rem; border: 1px solid var(--line); border-radius: .28rem; background: var(--paper); }
 .dialog-status { color: var(--blue); font-size: .875rem; }
+.stock-image-help img { display: block; width: 100%; max-height: 53vh; margin-block: .7rem; object-fit: contain; }
+.stock-image-help .button { width: fit-content; }
 .notice { position: fixed; z-index: 2; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 2rem); padding: .6rem .95rem; border-radius: .28rem; background: var(--navy); color: var(--white); }
 
 @media (min-width: 42rem) {

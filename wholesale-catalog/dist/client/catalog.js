@@ -662,6 +662,54 @@
     return button;
   }
 
+  async function imageAsPng(url) {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    return new Promise((resolve, reject) => canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Unable to encode image'));
+    }, 'image/png'));
+  }
+
+  async function copyStockImage(product) {
+    const url = new URL(product.image, window.location.href);
+    if (url.origin !== window.location.origin) {
+      showNotice('圖片無法讀取');
+      return;
+    }
+    if (typeof navigator.clipboard?.write === 'function' && typeof window.ClipboardItem === 'function') {
+      const png = imageAsPng(url.href);
+      try {
+        // Start the clipboard write within the click, before waiting for the image to load.
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+        showNotice('已複製主圖，可以貼到 LINE');
+        return;
+      } catch {
+        // Some browsers reject the write without consuming the image promise.
+        void png.catch(() => {});
+      }
+    }
+    const dialog = document.querySelector('#stock-image-help');
+    const preview = dialog.querySelector('img');
+    preview.src = url.href;
+    preview.alt = product.name + '主圖';
+    dialog.querySelector('a').href = url.href;
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function stockImageButton(product) {
+    const button = element('button', 'button', '複製圖片');
+    button.type = 'button';
+    button.setAttribute('aria-label', '複製圖片 ' + product.sku);
+    button.addEventListener('click', () => copyStockImage(product));
+    return button;
+  }
+
   function stockHome(stock, hero) {
     hero.append(element('p', 'catalog-date', stockInventoryLabel(stock)));
     const catalog = element('section', 'catalog shell');
@@ -686,7 +734,9 @@
         matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms));
       list.replaceChildren(...results.map((product) => {
         const quote = element('div', 'stock-row-quote');
-        quote.append(stockValues(product), stockAdButton(product, 'button stock-ad-button'));
+        const actions = element('div', 'stock-row-actions');
+        actions.append(stockImageButton(product), stockAdButton(product, 'button'));
+        quote.append(stockValues(product), actions);
         return catalogRow(product, {
           href: stockUrl(product.sku), code: product.sku, badge: stockAlbumLabel(product),
           values: quote, summary: stockSpecSummary(product), hasControls: true,

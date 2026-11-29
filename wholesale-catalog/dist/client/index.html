@@ -7,11 +7,11 @@
   <meta name="description" content="長頸鹿內部查詢大陸直發與現貨商品報價。">
   <meta name="robots" content="noindex, nofollow">
   <title>長頸鹿內部報價系統</title>
-  <link rel="stylesheet" href="./styles.css?v=33">
+  <link rel="stylesheet" href="./styles.css?v=34">
   <script defer src="./catalog-data.js?v=38"></script>
   <script defer src="./owner-quote-tools.js?v=3"></script>
   <script defer src="./ad-selections.js?v=2"></script>
-  <script defer src="./catalog.js?v=32"></script>
+  <script defer src="./catalog.js?v=33"></script>
 </head>
 <body>
   <header class="site-header">
@@ -60,6 +60,15 @@
       <button type="submit" class="close-button" aria-label="關閉待審批次">×</button>
     </form>
     <div id="ad-selection-queue-items" class="ad-selection-queue-items" aria-live="polite"></div>
+  </dialog>
+  <dialog id="stock-image-help" class="inquiry stock-image-help" aria-labelledby="stock-image-help-title">
+    <form method="dialog" class="dialog-top">
+      <h2 id="stock-image-help-title">商品主圖</h2>
+      <button type="submit" class="close-button" aria-label="關閉主圖">×</button>
+    </form>
+    <p>瀏覽器無法直接複製。可長按圖片，或開啟原圖後儲存。</p>
+    <img alt="">
+    <a class="button primary" target="_blank" rel="noopener">開啟原圖</a>
   </dialog>
 </body>
 </html>
