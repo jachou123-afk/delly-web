@@ -17,12 +17,13 @@ const cleanText = (text) => typeof text === 'string' && text.trim().length > 0 &
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const output = new URL('../dist/client/images/stock/', import.meta.url);
 const albumCategories = new Set(['mini', 'standard4', 'standard-plus', 'licensed']);
+const styleSpecLabels = new Set(['款式數量', '款式出貨', '款式說明']);
 const ids = new Set();
 const count = {};
 const items = [];
 
 for (const row of source.products) {
-  const { sku, name, unit, variant, tiers, albumCategory, image, imageSha256,
+  const { sku, name, unit, variant, tiers, albumCategory, image, imageSha256, erpStyle,
     gallery = [], specs = [], storage = 'bundle' } = row;
   assert(typeof sku === 'string' && /^[DEGKS]\d{3,4}(?:-\d{1,3})?$/.test(sku) && !ids.has(sku),
     '無效或重複的現貨貨號');
@@ -33,6 +34,10 @@ for (const row of source.products) {
   assert(Array.isArray(gallery), '無效的現貨附圖清單：' + sku);
   assert(Array.isArray(specs) && specs.every((item) => cleanText(item?.label) && cleanText(item?.value)),
     '無效的現貨商品規格：' + sku);
+  assert(erpStyle === undefined || cleanText(erpStyle), '無效的 ERP 款式原值：' + sku);
+  const productSpecs = erpStyle?.trim() === 'F' && !specs.some(({ label }) => styleSpecLabels.has(label))
+    ? [...specs, { label: '款式數量', value: '1 款' }]
+    : specs;
   assert(storage === 'bundle' || storage === 'r2', '無效的現貨照片儲存位置：' + sku);
   assert(Array.isArray(tiers) && (tiers.length === 1 || tiers.length === 2), sku);
   const prices = tiers.map(({ label, quantity, unitPrice, total, consult }, index) => {
@@ -64,7 +69,7 @@ for (const row of source.products) {
   items.push({
     images, storage,
     product: { sku, name, unit, ...(variant ? { variant } : {}), ...(albumCategory ? { albumCategory } : {}),
-      ...(specs.length ? { specs: specs.map(({ label, value }) => ({ label, value })) } : {}),
+      ...(productSpecs.length ? { specs: productSpecs.map(({ label, value }) => ({ label, value })) } : {}),
       tiers: prices, image: cover, ...(details.length ? { galleryImages: details } : {}) },
   });
 }
