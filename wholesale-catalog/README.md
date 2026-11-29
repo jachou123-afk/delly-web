@@ -8,6 +8,8 @@
 
 現貨目錄以 ERP 貨號對應已核對的報價與相簿分類。列表與商品詳情共用「數量、單價、庫存」欄名，每檔實際報價用一行顯示。來源標明其他數量須詢價時顯示「其他數量」「請洽詢」。
 
+現貨列表和詳情的「產生文案」會以每日 LINE 廣告的順序帶入貨號、已核對的規格、各檔總價與單價、已知的超商限制和小幫手聯絡資訊。草稿可編輯及複製。賣貨便連結可在核對後補進草稿。
+
 庫存欄由 Worker 向採購訂貨工作台的 `/api/internal/catalog-stock` 讀取 NAS 同步的 ERP 全倉快照。請在 Sites 伺服器設定現貨站專用唯讀服務密鑰 `PROCUREMENT_INVENTORY_TOKEN`。每次讀取只查詢現貨目錄的貨號，回傳已核對的庫存數量和快照時間。有指定款式時須精確對到該款。查無對應庫存時以破折號顯示。
 
 用 `node tools/import-stock-catalog.mjs <現貨來源 JSON>` 核對同貨號照片檔名、SHA-256、現貨資料和報價後產生私用索引與圖片。`albumCategory` 依正式相簿目錄核對，可用 `mini`、`standard4`、`standard-plus`、`licensed`。未核對的商品以「相簿分類待確認」保留在「全部」。`gallery` 可依順序加入已核對的 `{ image, imageSha256 }` 附圖，檔名由 `<貨號>-02.webp` 起。建置 Worker 會包入索引，`/api/stock-products` 僅供網站擁有者登入後讀取。GitHub 程式分支保存空白索引。

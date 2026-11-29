@@ -89,12 +89,16 @@
     }
   }
 
-  function handleQuoteDraft(product, template, price, margin) {
-    document.querySelector('#quote-draft-product').textContent =
-      product.code + ' · ' + margin + '% 毛利率 · NT$' + formatAmount.format(price) + '／' + product.unit;
-    quoteDraftMessage.value = [...template.before, '售價' + price + '元/' + product.unit, ...template.after].join('\n');
+  function openAdDraft(summary, text) {
+    document.querySelector('#quote-draft-product').textContent = summary;
+    quoteDraftMessage.value = text;
     quoteDraftStatus.hidden = true;
     quoteDraft.showModal();
+  }
+
+  function handleQuoteDraft(product, template, price, margin) {
+    openAdDraft(product.code + ' · ' + margin + '% 毛利率 · NT$' + formatAmount.format(price) + '／' + product.unit,
+      [...template.before, '售價' + price + '元/' + product.unit, ...template.after].join('\n'));
   }
 
   function quoteValues(product, sourceHref) {
@@ -510,13 +514,11 @@
     inquiryStatus.hidden = false;
   });
 
-  if (quoteTools) {
-    document.querySelector('#copy-quote-draft').addEventListener('click', async () => {
-      const copied = await copy(quoteDraftMessage.value, quoteDraftMessage);
-      quoteDraftStatus.textContent = copied ? '已複製 LINE 文案。' : '已選取文字，可長按複製。';
-      quoteDraftStatus.hidden = false;
-    });
-  }
+  document.querySelector('#copy-quote-draft').addEventListener('click', async () => {
+    const copied = await copy(quoteDraftMessage.value, quoteDraftMessage);
+    quoteDraftStatus.textContent = copied ? '已複製 LINE 文案。' : '已選取文字，可長按複製。';
+    quoteDraftStatus.hidden = false;
+  });
 
   function factList(entries) {
     const list = element('dl', 'facts');
@@ -629,6 +631,37 @@
     return [size, styles].filter(Boolean).map(({ label, value }) => label + ' ' + value).join(' · ');
   }
 
+  function stockAdText(product) {
+    const specs = [];
+    const shipping = [];
+    for (const { label, value } of product.specs ?? []) {
+      if (label === '規格' && value.startsWith('超商')) {
+        shipping.push(value);
+      } else if (label === '規格' || label.startsWith('款式')) {
+        specs.push(value);
+      } else {
+        specs.push((label === '商品尺寸' ? '尺寸' : label) + '：' + value);
+      }
+    }
+    if (product.variant && !product.name.includes(product.variant) && !specs.some((line) => line.includes(product.variant))) {
+      specs.push(product.variant);
+    }
+    const prices = product.tiers.map((tier) => tier.consult ? '其他數量請洽詢' :
+      `${tier.quantity}${product.unit}${tier.total}元（${tier.unitPrice}元/${product.unit}）`);
+    const sections = [[product.sku + ' ' + product.name, ...specs], prices, shipping,
+      ['有問題請私小幫手', 'https://lin.ee/zXJC3tn']];
+    return sections.filter((lines) => lines.length).map((lines) => lines.join('\n')).join('\n\n');
+  }
+
+  function stockAdButton(product, className) {
+    const button = element('button', className, '產生文案');
+    button.type = 'button';
+    button.setAttribute('aria-label', '產生文案 ' + product.sku);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.addEventListener('click', () => openAdDraft(product.sku + ' · 現貨', stockAdText(product)));
+    return button;
+  }
+
   function stockHome(stock, hero) {
     hero.append(element('p', 'catalog-date', stockInventoryLabel(stock)));
     const catalog = element('section', 'catalog shell');
@@ -651,10 +684,14 @@
       const terms = searchTerms(input.value);
       const results = stock.products.filter((product) => (!selected || product.albumCategory === selected) &&
         matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms));
-      list.replaceChildren(...results.map((product) => catalogRow(product, {
-        href: stockUrl(product.sku), code: product.sku, badge: stockAlbumLabel(product),
-        values: stockValues(product), summary: stockSpecSummary(product),
-      })));
+      list.replaceChildren(...results.map((product) => {
+        const quote = element('div', 'stock-row-quote');
+        quote.append(stockValues(product), stockAdButton(product, 'button stock-ad-button'));
+        return catalogRow(product, {
+          href: stockUrl(product.sku), code: product.sku, badge: stockAlbumLabel(product),
+          values: quote, summary: stockSpecSummary(product), hasControls: true,
+        });
+      }));
       summary.textContent = '共 ' + results.length + ' 款現貨樣板商品';
       sheet.hidden = results.length === 0;
       empty.hidden = results.length > 0;
@@ -700,12 +737,12 @@
     info.append(element('h2', '', '商品資訊'), factList(entries));
     layout.append(productGallery(product), info);
     const actions = element('div', 'actions detail-actions stock-detail-actions');
-    const copySku = element('button', 'button primary', '複製貨號');
+    const copySku = element('button', 'button', '複製貨號');
     copySku.type = 'button';
     copySku.addEventListener('click', async () => {
       showNotice((await copy(product.sku)) ? '已複製貨號 ' + product.sku : '貨號 ' + product.sku);
     });
-    actions.append(copySku);
+    actions.append(stockAdButton(product, 'button primary'), copySku);
     section.append(layout, actions);
     app.replaceChildren(section);
   }
