@@ -12,6 +12,8 @@
 
 現貨列表可用「複製圖片」將主圖以完整畫幅寫入剪貼簿。瀏覽器無法寫入時，會在列表上開啟主圖預覽及原圖連結。
 
+現貨列表的「複製圖文卡」會在瀏覽器將完整主圖與文案合成一張 PNG，複製後顯示預覽。也可在現貨的文案視窗修改文字，再複製圖文卡。預覽提供下載，適用於剪貼簿受限的裝置。
+
 庫存欄由 Worker 向採購訂貨工作台的 `/api/internal/catalog-stock` 讀取 NAS 同步的 ERP 全倉快照。請在 Sites 伺服器設定現貨站專用唯讀服務密鑰 `PROCUREMENT_INVENTORY_TOKEN`。每次讀取只查詢現貨目錄的貨號，回傳已核對的庫存數量和快照時間。有指定款式時須精確對到該款。查無對應庫存時以破折號顯示。
 
 用 `node tools/import-stock-catalog.mjs <現貨來源 JSON>` 核對同貨號照片檔名、SHA-256、現貨資料和報價後產生私用索引與圖片。`albumCategory` 依正式相簿目錄核對，可用 `mini`、`standard4`、`standard-plus`、`licensed`。未核對的商品以「相簿分類待確認」保留在「全部」。`gallery` 可依順序加入已核對的 `{ image, imageSha256 }` 附圖，檔名由 `<貨號>-02.webp` 起。建置 Worker 會包入索引，`/api/stock-products` 僅供網站擁有者登入後讀取。GitHub 程式分支保存空白索引。

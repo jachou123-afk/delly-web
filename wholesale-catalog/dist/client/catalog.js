@@ -12,6 +12,8 @@
   const quoteDraft = document.querySelector('#quote-draft');
   const quoteDraftMessage = document.querySelector('#quote-draft-message');
   const quoteDraftStatus = document.querySelector('#quote-draft-status');
+  const copyDraftCard = document.querySelector('#copy-draft-card');
+  const stockCardPreview = document.querySelector('#stock-card-preview');
   const viewParams = new URLSearchParams(location.search);
   const productId = viewParams.get('p');
   const stockMode = !productId && viewParams.get('mode') === 'stock';
@@ -31,6 +33,7 @@
   const marginChoices = new Map();
   let inquiryProduct;
   let noticeTimer;
+  let preparingStockCard = false;
 
   function element(tag, className, value) {
     const node = document.createElement(tag);
@@ -89,10 +92,12 @@
     }
   }
 
-  function openAdDraft(summary, text) {
+  function openAdDraft(summary, text, stockProduct) {
     document.querySelector('#quote-draft-product').textContent = summary;
     quoteDraftMessage.value = text;
     quoteDraftStatus.hidden = true;
+    copyDraftCard.hidden = !stockProduct;
+    copyDraftCard.onclick = stockProduct ? () => copyStockCard(stockProduct, quoteDraftMessage.value) : null;
     quoteDraft.showModal();
   }
 
@@ -657,22 +662,48 @@
     button.type = 'button';
     button.setAttribute('aria-label', '產生文案 ' + product.sku);
     button.setAttribute('aria-haspopup', 'dialog');
-    button.addEventListener('click', () => openAdDraft(product.sku + ' · 現貨', stockAdText(product)));
+    button.addEventListener('click', () => openAdDraft(product.sku + ' · 現貨', stockAdText(product), product));
     return button;
   }
 
-  async function imageAsPng(url) {
+  async function loadProductImage(url) {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    canvas.getContext('2d').drawImage(image, 0, 0);
+    return image;
+  }
+
+  function canvasPng(canvas) {
     return new Promise((resolve, reject) => canvas.toBlob((blob) => {
       if (blob) resolve(blob);
       else reject(new Error('Unable to encode image'));
     }, 'image/png'));
+  }
+
+  async function imageAsPng(url) {
+    const image = await loadProductImage(url);
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d').drawImage(image, 0, 0);
+    return canvasPng(canvas);
+  }
+
+  function canCopyImage() {
+    return typeof navigator.clipboard?.write === 'function' && typeof window.ClipboardItem === 'function';
+  }
+
+  async function writeImageClipboard(png) {
+    if (!canCopyImage()) return false;
+    try {
+      // Start the clipboard write within the click, before waiting for the image to load.
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+      return true;
+    } catch {
+      // Some browsers reject the write without consuming the image promise.
+      void png.catch(() => {});
+      return false;
+    }
   }
 
   async function copyStockImage(product) {
@@ -681,17 +712,9 @@
       showNotice('圖片無法讀取');
       return;
     }
-    if (typeof navigator.clipboard?.write === 'function' && typeof window.ClipboardItem === 'function') {
-      const png = imageAsPng(url.href);
-      try {
-        // Start the clipboard write within the click, before waiting for the image to load.
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-        showNotice('已複製主圖，可以貼到 LINE');
-        return;
-      } catch {
-        // Some browsers reject the write without consuming the image promise.
-        void png.catch(() => {});
-      }
+    if (canCopyImage() && await writeImageClipboard(imageAsPng(url.href))) {
+      showNotice('已複製主圖，可以貼到 LINE');
+      return;
     }
     const dialog = document.querySelector('#stock-image-help');
     const preview = dialog.querySelector('img');
@@ -706,6 +729,124 @@
     button.type = 'button';
     button.setAttribute('aria-label', '複製圖片 ' + product.sku);
     button.addEventListener('click', () => copyStockImage(product));
+    return button;
+  }
+
+  function wrapCardText(context, text, width, segmenter) {
+    const pieces = segmenter ? Array.from(segmenter.segment(text), ({ segment }) => segment) : Array.from(text);
+    const lines = [];
+    let line = '';
+    for (const piece of pieces) {
+      if (line && context.measureText(line + piece).width > width) {
+        lines.push(line.trimEnd());
+        line = piece.trimStart();
+      } else {
+        line += piece;
+      }
+    }
+    lines.push(line);
+    return lines;
+  }
+
+  async function renderStockCard(url, text) {
+    const image = await loadProductImage(url);
+    const canvas = document.createElement('canvas');
+    const width = 1080;
+    const inset = 54;
+    const contentWidth = width - 2 * inset;
+    canvas.width = width;
+    const context = canvas.getContext('2d');
+    const fonts = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif';
+    const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh-Hant', { granularity: 'grapheme' }) : null;
+    const scale = Math.min(contentWidth / image.naturalWidth, 960 / image.naturalHeight);
+    const imageWidth = Math.round(image.naturalWidth * scale);
+    const imageHeight = Math.round(image.naturalHeight * scale);
+    const lines = text.trim().split(/\r?\n/).flatMap((line, index) => {
+      if (!line.trim()) return [{ text: '', height: 26 }];
+      const isPrice = /^\d.+元[（(]/.test(line);
+      const size = index === 0 ? 55 : isPrice ? 48 : 43;
+      context.font = `${index === 0 || isPrice ? 700 : 400} ${size}px ${fonts}`;
+      return wrapCardText(context, line, contentWidth, segmenter)
+        .map((part) => ({ text: part, font: context.font, height: Math.ceil(size * 1.48) }));
+    });
+    const divider = inset + imageHeight + 40;
+    const textTop = divider + 44;
+    const height = textTop + lines.reduce((sum, line) => sum + line.height, 0) + inset;
+    if (height > 4096) throw new RangeError('Stock card text is too long');
+    canvas.height = height;
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, width, height);
+    context.drawImage(image, (width - imageWidth) / 2, inset, imageWidth, imageHeight);
+    context.fillStyle = '#dfe6ee';
+    context.fillRect(inset, divider, contentWidth, 2);
+    context.fillStyle = '#112340';
+    context.textBaseline = 'top';
+    let y = textTop;
+    for (const line of lines) {
+      if (line.text) {
+        context.font = line.font;
+        context.fillText(line.text, inset, y);
+      }
+      y += line.height;
+    }
+    return canvasPng(canvas);
+  }
+
+  function showCardStatus(message) {
+    if (quoteDraft.open) {
+      quoteDraftStatus.textContent = message;
+      quoteDraftStatus.hidden = false;
+    } else {
+      showNotice(message);
+    }
+  }
+
+  async function copyStockCard(product, text) {
+    if (preparingStockCard) return;
+    if (!text.trim() || text.length > 1800) {
+      showCardStatus('請輸入文案並縮短過長的內容，再複製圖文卡。');
+      return;
+    }
+    const url = new URL(product.image, window.location.href);
+    if (url.origin !== window.location.origin) {
+      showCardStatus('圖片無法讀取');
+      return;
+    }
+    preparingStockCard = true;
+    try {
+      const png = renderStockCard(url.href, text);
+      const [image, copied] = await Promise.all([png, writeImageClipboard(png)]);
+      const previewUrl = URL.createObjectURL(image);
+      const preview = stockCardPreview.querySelector('img');
+      preview.src = previewUrl;
+      preview.alt = product.name + '圖文卡';
+      const download = stockCardPreview.querySelector('a');
+      download.href = previewUrl;
+      download.download = product.sku + '-圖文卡.png';
+      stockCardPreview.querySelector('p').textContent = copied ? '已複製圖文卡，可以到 LINE 貼上。' :
+        '瀏覽器無法直接複製。可長按圖文卡，或下載後傳到 LINE。';
+      quoteDraftStatus.hidden = true;
+      stockCardPreview.showModal();
+    } catch (error) {
+      showCardStatus(error instanceof RangeError ? '文案太長，請縮短後再複製圖文卡。' : '圖文卡暫時無法製作，請再試一次。');
+    } finally {
+      preparingStockCard = false;
+    }
+  }
+
+  stockCardPreview.addEventListener('close', () => {
+    if (stockCardPreview.open) return;
+    const preview = stockCardPreview.querySelector('img');
+    URL.revokeObjectURL(preview.src);
+    preview.removeAttribute('src');
+    stockCardPreview.querySelector('a').removeAttribute('href');
+  });
+
+  function stockCardButton(product) {
+    const button = element('button', 'button primary', '複製圖文卡');
+    button.type = 'button';
+    button.setAttribute('aria-label', '複製圖文卡 ' + product.sku);
+    button.addEventListener('click', () => copyStockCard(product, stockAdText(product)));
     return button;
   }
 
@@ -734,7 +875,7 @@
       list.replaceChildren(...results.map((product) => {
         const quote = element('div', 'stock-row-quote');
         const actions = element('div', 'stock-row-actions');
-        actions.append(stockImageButton(product), stockAdButton(product, 'button'));
+        actions.append(stockImageButton(product), stockAdButton(product, 'button'), stockCardButton(product));
         quote.append(stockValues(product), actions);
         return catalogRow(product, {
           href: stockUrl(product.sku), code: product.sku, badge: stockAlbumLabel(product),

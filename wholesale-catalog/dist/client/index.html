@@ -7,11 +7,11 @@
   <meta name="description" content="長頸鹿內部查詢大陸直發與現貨商品報價。">
   <meta name="robots" content="noindex, nofollow">
   <title>長頸鹿內部報價系統</title>
-  <link rel="stylesheet" href="./styles.css?v=34">
+  <link rel="stylesheet" href="./styles.css?v=35">
   <script defer src="./catalog-data.js?v=38"></script>
   <script defer src="./owner-quote-tools.js?v=3"></script>
   <script defer src="./ad-selections.js?v=2"></script>
-  <script defer src="./catalog.js?v=34"></script>
+  <script defer src="./catalog.js?v=35"></script>
 </head>
 <body>
   <header class="site-header">
@@ -51,7 +51,10 @@
     <p id="quote-draft-product" class="quote-draft-product"></p>
     <label for="quote-draft-message">文案可直接修改</label>
     <textarea id="quote-draft-message" rows="9"></textarea>
-    <button id="copy-quote-draft" class="button primary" type="button">複製文案</button>
+    <div class="draft-actions">
+      <button id="copy-quote-draft" class="button primary" type="button">複製文案</button>
+      <button id="copy-draft-card" class="button" type="button" hidden>複製圖文卡</button>
+    </div>
     <p id="quote-draft-status" class="dialog-status" role="status" hidden></p>
   </dialog>
   <dialog id="ad-selection-queue" class="inquiry" aria-labelledby="ad-selection-queue-title">
@@ -69,6 +72,15 @@
     <p>瀏覽器無法直接複製。可長按圖片，或開啟原圖後儲存。</p>
     <img alt="">
     <a class="button primary" target="_blank" rel="noopener">開啟原圖</a>
+  </dialog>
+  <dialog id="stock-card-preview" class="inquiry stock-card-preview" aria-labelledby="stock-card-title" aria-describedby="stock-card-status">
+    <form method="dialog" class="dialog-top">
+      <h2 id="stock-card-title">圖文卡預覽</h2>
+      <button type="submit" class="close-button" aria-label="關閉圖文卡">×</button>
+    </form>
+    <p id="stock-card-status"></p>
+    <a class="button" download>下載圖文卡</a>
+    <img alt="">
   </dialog>
 </body>
 </html>
