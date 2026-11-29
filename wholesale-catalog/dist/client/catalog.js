@@ -682,11 +682,11 @@
     const quote = element('div', 'detail-quote');
     quote.append(stockValues(product));
     info.append(element('p', 'card-meta', '現貨庫存'), element('h1', '', product.name), quote);
-    const entries = [
-      ['商品貨號', product.sku], ['相簿分類', stockAlbumLabel(product)],
-      ['計價單位', product.unit], ['庫存資訊', stockInventoryLabel(stock)],
-    ];
-    if (product.variant) entries.splice(1, 0, ['規格', product.variant]);
+    const entries = (product.specs ?? []).map(({ label, value }) => [label, value]);
+    entries.push(['商品貨號', product.sku]);
+    if (product.variant) entries.push(['規格', product.variant]);
+    entries.push(['相簿分類', stockAlbumLabel(product)], ['計價單位', product.unit],
+      ['庫存資訊', stockInventoryLabel(stock)]);
     info.append(element('h2', '', '商品資訊'), factList(entries));
     layout.append(productGallery(product), info);
     const actions = element('div', 'actions detail-actions stock-detail-actions');

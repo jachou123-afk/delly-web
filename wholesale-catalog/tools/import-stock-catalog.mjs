@@ -22,7 +22,8 @@ const count = {};
 const items = [];
 
 for (const row of source.products) {
-  const { sku, name, unit, variant, tiers, albumCategory, image, imageSha256, gallery = [], storage = 'bundle' } = row;
+  const { sku, name, unit, variant, tiers, albumCategory, image, imageSha256,
+    gallery = [], specs = [], storage = 'bundle' } = row;
   assert(typeof sku === 'string' && /^[DEGKS]\d{3,4}(?:-\d{1,3})?$/.test(sku) && !ids.has(sku),
     '無效或重複的現貨貨號');
   ids.add(sku);
@@ -30,6 +31,8 @@ for (const row of source.products) {
   assert(cleanText(name) && cleanText(unit) && (variant === undefined || cleanText(variant)), sku);
   assert(albumCategory === undefined || albumCategories.has(albumCategory), '無法辨識現貨相簿分類：' + sku);
   assert(Array.isArray(gallery), '無效的現貨附圖清單：' + sku);
+  assert(Array.isArray(specs) && specs.every((item) => cleanText(item?.label) && cleanText(item?.value)),
+    '無效的現貨商品規格：' + sku);
   assert(storage === 'bundle' || storage === 'r2', '無效的現貨照片儲存位置：' + sku);
   assert(Array.isArray(tiers) && (tiers.length === 1 || tiers.length === 2), sku);
   const prices = tiers.map(({ label, quantity, unitPrice, total, consult }, index) => {
@@ -61,6 +64,7 @@ for (const row of source.products) {
   items.push({
     images, storage,
     product: { sku, name, unit, ...(variant ? { variant } : {}), ...(albumCategory ? { albumCategory } : {}),
+      ...(specs.length ? { specs: specs.map(({ label, value }) => ({ label, value })) } : {}),
       tiers: prices, image: cover, ...(details.length ? { galleryImages: details } : {}) },
   });
 }
