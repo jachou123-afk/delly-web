@@ -3,6 +3,7 @@ import { adCoverOverlaps } from './ad-cover-overlap.js';
 import { internalProductSearch } from './internal-product-index.js';
 import { stockProductIndex } from './stock-product-index.js';
 import { withAvailableStock } from './stock-availability.js';
+import { stockMediaResponse } from './stock-media.js';
 
 const queuePath = '/api/ad-selections';
 const productSearchPath = '/api/product-search';
@@ -291,6 +292,10 @@ export function createWorker(loadCatalog = loadAssetCatalog) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
+      if (url.pathname.startsWith('/api/stock-media/') || url.pathname.startsWith('/api/internal/stock-media/')) {
+        const media = await stockMediaResponse(request, env, url.pathname, ownerSignedIn(request, env));
+        return media ?? new Response(null, { status: 404 });
+      }
       const isStock = url.pathname === stockProductsPath;
       if (isStock || url.pathname === productSearchPath) {
         if (!ownerSignedIn(request, env)) return json({ error: '請以網站擁有者帳號登入。' }, 401);

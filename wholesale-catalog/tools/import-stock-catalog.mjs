@@ -10,25 +10,28 @@ const { checkedAt, checkedAtLabel, stockThreshold, stockThresholdUnit } = source
 assert(source.version === 1 && Number.isFinite(Date.parse(checkedAt)) &&
   typeof checkedAtLabel === 'string' && checkedAtLabel.trim() &&
   Number.isSafeInteger(stockThreshold) && stockThreshold > 0 && stockThresholdUnit === '件');
-assert(Array.isArray(source.products) && source.products.length === 20, '首批現貨需對應 20 款樣板商品');
+assert(Array.isArray(source.products) && source.products.length > 0 && source.products.length <= 500,
+  '每份現貨目錄須有 1 到 500 款商品');
 
 const cleanText = (text) => typeof text === 'string' && text.trim().length > 0 && !/[\x00-\x1f\x7f]/.test(text);
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const output = new URL('../dist/client/images/stock/', import.meta.url);
 const albumCategories = new Set(['mini', 'standard4', 'standard-plus', 'licensed']);
 const ids = new Set();
-const count = { G: 0, K: 0 };
+const count = {};
 const items = [];
 
 for (const row of source.products) {
-  const { sku, name, unit, variant, tiers, albumCategory, image, imageSha256, gallery = [] } = row;
-  assert(typeof sku === 'string' && /^[GK]\d+$/.test(sku) && !ids.has(sku), '無效或重複的現貨貨號');
+  const { sku, name, unit, variant, tiers, albumCategory, image, imageSha256, gallery = [], storage = 'bundle' } = row;
+  assert(typeof sku === 'string' && /^[DEGKS]\d{3,4}(?:-\d{1,3})?$/.test(sku) && !ids.has(sku),
+    '無效或重複的現貨貨號');
   ids.add(sku);
-  count[sku[0]]++;
+  count[sku[0]] = (count[sku[0]] ?? 0) + 1;
   assert(cleanText(name) && cleanText(unit) && (variant === undefined || cleanText(variant)), sku);
   assert(albumCategory === undefined || albumCategories.has(albumCategory), '無法辨識現貨相簿分類：' + sku);
   assert(Array.isArray(gallery), '無效的現貨附圖清單：' + sku);
-  assert(Array.isArray(tiers) && tiers.length === 2, sku);
+  assert(storage === 'bundle' || storage === 'r2', '無效的現貨照片儲存位置：' + sku);
+  assert(Array.isArray(tiers) && (tiers.length === 1 || tiers.length === 2), sku);
   const prices = tiers.map(({ label, quantity, unitPrice, total, consult }, index) => {
     assert(label === (index === 0 ? '小量' : '大量') && typeof consult === 'boolean', sku);
     if (consult) {
@@ -50,19 +53,21 @@ for (const row of source.products) {
     assert.equal(digest(bytes), photo.imageSha256, filename);
     assert(bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP', filename);
     imageHashes.add(photo.imageSha256);
-    images.push({ filename, bytes });
+    images.push({ filename, bytes, hash: photo.imageSha256 });
   }
-  const [cover, ...details] = images.map(({ filename }) => './images/stock/' + filename);
+  const [cover, ...details] = images.map(({ filename, hash }) => storage === 'r2'
+    ? '/api/stock-media/' + hash + '.webp'
+    : './images/stock/' + filename);
   items.push({
-    images,
+    images, storage,
     product: { sku, name, unit, ...(variant ? { variant } : {}), ...(albumCategory ? { albumCategory } : {}),
       tiers: prices, image: cover, ...(details.length ? { galleryImages: details } : {}) },
   });
 }
-assert.deepEqual(count, { G: 10, K: 10 });
 await mkdir(output, { recursive: true });
 const images = items.flatMap((item) => item.images);
-await Promise.all(images.map(({ filename, bytes }) => writeFile(new URL(filename, output), bytes)));
+const bundled = items.filter(({ storage }) => storage === 'bundle').flatMap((item) => item.images);
+await Promise.all(bundled.map(({ filename, bytes }) => writeFile(new URL(filename, output), bytes)));
 const stock = { version: 1, checkedAt, checkedAtLabel, stockThreshold, stockThresholdUnit,
   products: items.map(({ product }) => product) };
 await writeFile(new URL('../worker/stock-product-index.js', import.meta.url),
