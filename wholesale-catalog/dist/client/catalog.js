@@ -213,7 +213,7 @@
     return gallery;
   }
 
-  function catalogRow(product, { href, code, badge, values, checkbox, hasControls }) {
+  function catalogRow(product, { href, code, badge, values, summary, checkbox, hasControls }) {
     const row = element('li', 'quote-row');
     const outer = element(hasControls ? 'div' : 'a', 'quote-row-layout');
     const item = element(hasControls ? 'a' : 'div', 'quote-item');
@@ -222,6 +222,7 @@
     const meta = element('p', 'card-meta');
     meta.append(element('span', 'product-code', code), element('span', '', badge));
     identity.append(meta, element('h2', '', product.name));
+    if (summary) identity.append(element('p', 'stock-spec-summary', summary));
     const photo = picture(product, false);
     photo.querySelector('img').alt = '';
     item.append(photo, identity);
@@ -619,6 +620,14 @@
     return stockAlbumCategories.get(product.albumCategory) ?? '相簿分類待確認';
   }
 
+  function stockSpecSummary(product) {
+    const specs = product.specs ?? [];
+    const size = specs.find(({ label }) => label === '商品尺寸' || label === '尺寸') ??
+      specs.find(({ label }) => label === '包裝尺寸');
+    const styles = specs.find(({ label }) => label === '款式數量' || label === '款式出貨');
+    return [size, styles].filter(Boolean).map(({ label, value }) => label + ' ' + value).join(' · ');
+  }
+
   function stockHome(stock, hero) {
     hero.append(element('p', 'catalog-date', stockInventoryLabel(stock)));
     const catalog = element('section', 'catalog shell');
@@ -643,7 +652,7 @@
         matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms));
       list.replaceChildren(...results.map((product) => catalogRow(product, {
         href: stockUrl(product.sku), code: product.sku, badge: stockAlbumLabel(product),
-        values: stockValues(product),
+        values: stockValues(product), summary: stockSpecSummary(product),
       })));
       summary.textContent = '共 ' + results.length + ' 款現貨樣板商品';
       sheet.hidden = results.length === 0;

@@ -12,7 +12,7 @@
 
 用 `node tools/import-stock-catalog.mjs <現貨來源 JSON>` 核對同貨號照片檔名、SHA-256、現貨資料和報價後產生私用索引與圖片。`albumCategory` 依正式相簿目錄核對，可用 `mini`、`standard4`、`standard-plus`、`licensed`。未核對的商品以「相簿分類待確認」保留在「全部」。`gallery` 可依順序加入已核對的 `{ image, imageSha256 }` 附圖，檔名由 `<貨號>-02.webp` 起。建置 Worker 會包入索引，`/api/stock-products` 僅供網站擁有者登入後讀取。GitHub 程式分支保存空白索引。
 
-商品可用 `storage: 'r2'` 將照片存在同站的私人 `STOCK_MEDIA` 儲存空間。匯入前以 `PUT /api/internal/stock-media/<SHA-256>.webp` 放入驗收照片，使用 Sites 服務授權及臨時 `STOCK_MEDIA_UPLOAD_TOKEN`，並在批次完成後移除上傳金鑰。瀏覽器以登入的擁有者身分讀取照片。核對完成的尺寸、包裝等資訊可透過 `specs` 陣列提供 `{ label, value }`，顯示於商品詳情。
+商品可用 `storage: 'r2'` 將照片存在同站的私人 `STOCK_MEDIA` 儲存空間。匯入前以 `PUT /api/internal/stock-media/<SHA-256>.webp` 放入驗收照片，使用 Sites 服務授權及臨時 `STOCK_MEDIA_UPLOAD_TOKEN`，並在批次完成後移除上傳金鑰。瀏覽器以登入的擁有者身分讀取照片。核對完成的資訊可透過 `specs` 陣列提供 `{ label, value }`。列表呈現尺寸及款式資訊，詳情呈現所有已提供的規格。尺寸欄名可用「商品尺寸」、「包裝尺寸」或「尺寸」。有明確款數時使用「款式數量」，資料只列混出範圍時使用「款式出貨」。
 
 ## 玩具分類搜尋試用
 

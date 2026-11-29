@@ -87,6 +87,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .product-picture { width: 100%; aspect-ratio: 1 / 1; display: grid; place-items: center; overflow: hidden; background: #edf1f7; }
 .product-picture img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
 .card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .22rem .55rem; margin: 0; color: var(--muted); font-size: .82rem; font-weight: 700; }
+.stock-spec-summary { margin: .3rem 0 0; color: var(--muted); font-size: .875rem; line-height: 1.3; overflow-wrap: anywhere; }
 .product-code { color: var(--blue); font-variant-numeric: tabular-nums; letter-spacing: .035em; }
 .quote-identity h2 { margin: .22rem 0 0; font-size: 1rem; line-height: 1.32; overflow-wrap: anywhere; }
 .quote-values { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) minmax(0, 1.16fr); margin: 0; }
