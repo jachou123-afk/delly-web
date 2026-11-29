@@ -27,12 +27,28 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .site-header { background: var(--navy); color: var(--white); }
 .site-header-inner { min-height: 3.8rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .brand { display: inline-flex; gap: .62rem; align-items: center; font-size: 1.08rem; font-weight: 850; letter-spacing: .045em; line-height: 1.2; }
-.fulfillment-nav { display: flex; gap: .3rem; }
-.fulfillment-nav a { display: inline-flex; align-items: center; min-height: 2.6rem; padding: .35rem .65rem; border: 1px solid transparent; border-radius: .3rem; color: #d6e3f3; font-size: .9rem; font-weight: 750; white-space: nowrap; }
-.fulfillment-nav a[aria-current="page"], .fulfillment-nav a:hover { border-color: #ffffff35; background: #ffffff16; color: var(--white); }
+.fulfillment-nav { display: grid; grid-template-columns: repeat(2, minmax(7.3rem, 1fr)); gap: .45rem; }
+.fulfillment-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.8rem;
+  padding: .42rem .75rem;
+  border: 1px solid #8093ae;
+  border-radius: .38rem;
+  background: #1b3354;
+  color: var(--white);
+  font-size: .95rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.fulfillment-nav a:not([aria-current="page"]):hover { background: #29476e; border-color: #d6e3f3; }
+.fulfillment-nav a[aria-current="page"] { background: var(--amber); color: var(--navy); border-color: var(--amber); }
 .fulfillment-nav a:focus-visible { outline-color: var(--amber); }
-@media (max-width: 29rem) {
-  .site-header-inner { flex-wrap: wrap; align-content: center; gap: .32rem .7rem; padding-block: .45rem; }
+@media (max-width: 34rem) {
+  .site-header-inner { flex-direction: column; align-items: stretch; gap: .55rem; padding-block: .55rem; }
+  .brand { align-self: flex-start; }
+  .fulfillment-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .brand-mark { display: grid; grid-template-columns: repeat(2, .48rem); gap: .17rem; padding: .45rem; border: 1px solid #ffffff32; border-radius: .28rem; }
 .brand-mark span { width: .48rem; height: .48rem; border-radius: .12rem; background: var(--amber); }

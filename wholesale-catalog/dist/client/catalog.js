@@ -624,7 +624,8 @@
     const specs = product.specs ?? [];
     const size = specs.find(({ label }) => label === '商品尺寸' || label === '尺寸') ??
       specs.find(({ label }) => label === '包裝尺寸');
-    const styles = specs.find(({ label }) => label === '款式數量' || label === '款式出貨');
+    const styles = specs.find(({ label }) => label === '款式數量' || label === '款式出貨') ??
+      specs.find(({ label }) => label === '款式說明');
     return [size, styles].filter(Boolean).map(({ label, value }) => label + ' ' + value).join(' · ');
   }
 
