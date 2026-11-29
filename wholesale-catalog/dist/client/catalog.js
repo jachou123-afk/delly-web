@@ -648,8 +648,7 @@
     }
     const prices = product.tiers.map((tier) => tier.consult ? '其他數量請洽詢' :
       `${tier.quantity}${product.unit}${tier.total}元（${tier.unitPrice}元/${product.unit}）`);
-    const sections = [[product.sku + ' ' + product.name, ...specs], prices, shipping,
-      ['有問題請私小幫手', 'https://lin.ee/zXJC3tn']];
+    const sections = [[product.sku + ' ' + product.name, ...specs], prices, shipping];
     return sections.filter((lines) => lines.length).map((lines) => lines.join('\n')).join('\n\n');
   }
 
