@@ -625,9 +625,13 @@
     ['licensed', '正版授權'],
   ]);
 
-  function stockAlbumLabel(product) {
+  function stockAlbumMemberships(product) {
     return [product.albumCategory, ...(product.additionalAlbumCategories ?? [])]
-      .map((category) => stockAlbumCategories.get(category)).filter(Boolean).join('、') || '相簿分類待確認';
+      .filter((category) => stockAlbumCategories.has(category));
+  }
+
+  function stockAlbumLabel(product) {
+    return stockAlbumMemberships(product).map((category) => stockAlbumCategories.get(category)).join('、') || '未分類';
   }
 
   function stockSpecSummary(product) {
@@ -864,14 +868,33 @@
     const { search, input } = searchField('搜尋品名、貨號或相簿分類', '搜尋現貨品名、貨號或相簿分類');
     const filters = element('div', 'filters');
     filters.setAttribute('aria-label', '現貨分類');
-    controls.append(search, filters);
+    const refinements = element('div', 'stock-refinements');
+    const inventoryField = element('label', 'stock-filter-field', '庫存篩選');
+    const inventoryFilter = element('select');
+    for (const [value, label] of [['', '不限'], ['1', '有庫存'], ['50', '50 件以上'],
+      ['100', '100 件以上'], ['200', '200 件以上'], ['500', '500 件以上'], ['0', '零庫存'], ['custom', '自訂最低庫存']]) {
+      const option = element('option', '', label);
+      option.value = value;
+      inventoryFilter.append(option);
+    }
+    inventoryField.append(inventoryFilter);
+    const customField = element('label', 'stock-filter-field', '最低庫存件數');
+    const customMinimum = element('input');
+    customMinimum.type = 'number';
+    customMinimum.inputMode = 'numeric';
+    customMinimum.min = '1';
+    customMinimum.step = '1';
+    customField.hidden = true;
+    customField.append(customMinimum);
+    refinements.append(filters, inventoryField, customField);
+    controls.append(search, refinements);
     const summary = element('p', 'results-label list-info');
     summary.setAttribute('role', 'status');
     const sheet = element('div', 'quote-sheet');
     const list = element('ul', 'quote-list');
     list.setAttribute('role', 'list');
     sheet.append(list);
-    const empty = element('p', 'empty', '找不到符合的現貨商品，試試其他關鍵字或分類。');
+    const empty = element('p', 'empty', '找不到符合的現貨商品，試試其他搜尋或篩選條件。');
     const more = element('button', 'button stock-load-more', '顯示更多');
     more.type = 'button';
     catalog.append(controls, summary, sheet, more, empty);
@@ -896,16 +919,26 @@
     }
     function renderResults() {
       const terms = searchTerms(input.value);
-      results = stock.products.filter((product) => (!selected || product.albumCategory === selected ||
-        product.additionalAlbumCategories?.includes(selected)) &&
-        matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms));
+      const quantityRule = inventoryFilter.value;
+      const minimum = quantityRule === 'custom' ? customMinimum.valueAsNumber : Number(quantityRule);
+      const filterQuantity = quantityRule !== '' && Number.isSafeInteger(minimum) &&
+        minimum >= (quantityRule === 'custom' ? 1 : 0);
+      results = stock.products.filter((product) => {
+        const memberships = stockAlbumMemberships(product);
+        const matchesAlbum = selected === 'unclassified' ? memberships.length === 0 :
+          !selected || memberships.includes(selected);
+        const matchesQuantity = !filterQuantity || (hasStockQuantity(product) &&
+          (minimum === 0 ? product.availableQuantity === 0 : product.availableQuantity >= minimum));
+        return matchesAlbum && matchesQuantity &&
+          matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms);
+      });
       list.replaceChildren();
       appendResults();
       summary.textContent = '共 ' + results.length + ' 款現貨商品';
       sheet.hidden = results.length === 0;
       empty.hidden = results.length > 0;
     }
-    for (const [category, label] of [['', '全部'], ...stockAlbumCategories]) {
+    for (const [category, label] of [['', '全部'], ...stockAlbumCategories, ['unclassified', '未分類']]) {
       const button = element('button', 'filter', label);
       button.type = 'button';
       button.setAttribute('aria-pressed', String(!category));
@@ -917,6 +950,11 @@
       filters.append(button);
     }
     more.addEventListener('click', appendResults);
+    inventoryFilter.addEventListener('change', () => {
+      customField.hidden = inventoryFilter.value !== 'custom';
+      renderResults();
+    });
+    customMinimum.addEventListener('input', renderResults);
     input.addEventListener('input', renderResults);
     app.replaceChildren(hero, catalog);
     renderResults();
