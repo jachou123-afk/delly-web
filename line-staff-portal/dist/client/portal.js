@@ -34,10 +34,10 @@
   ]);
   const labels = { stock: '現貨庫存', mainland: '大陸直發' };
   const sessionMessages = {
-    anonymous: ['員工入口', '使用 LINE 登入。首次登入後，請提供申請編號給管理員審核。'],
+    anonymous: ['申請查看權限', '用 LINE 登入送出申請。店主核准後，就能查看商品和報價。'],
     pending: ['等待管理員核准', '你的 LINE 帳號已提出申請。核准後，可在這裡查詢商品與報價。'],
     revoked: ['查詢權限已停用', '如需恢復權限，請聯絡管理員。'],
-    unconfigured: ['員工入口', 'LINE 登入尚未開放，請聯絡管理員。'],
+    unconfigured: ['申請查看權限', 'LINE 申請尚未啟用。'],
   };
   const amount = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 });
   const taipeiTime = new Intl.DateTimeFormat('zh-TW', {
