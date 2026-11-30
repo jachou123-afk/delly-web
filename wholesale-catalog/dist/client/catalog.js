@@ -888,8 +888,8 @@
     const refinements = element('div', 'stock-refinements');
     const inventoryField = element('label', 'stock-filter-field', '庫存篩選');
     const inventoryFilter = element('select');
-    for (const [value, label] of [['', '不限'], ['1', '有庫存'], ['50', '50 件以上'],
-      ['100', '100 件以上'], ['200', '200 件以上'], ['500', '500 件以上'], ['0', '零庫存'], ['custom', '自訂最低庫存']]) {
+    for (const [value, label] of [['1', '有貨'], ['0', '沒貨（0 件）'], ['', '全部庫存'], ['50', '50 件以上'],
+      ['100', '100 件以上'], ['200', '200 件以上'], ['500', '500 件以上'], ['custom', '自訂最低庫存']]) {
       const option = element('option', '', label);
       option.value = value;
       inventoryFilter.append(option);
@@ -925,6 +925,7 @@
     list.setAttribute('role', 'list');
     sheet.append(list);
     const empty = element('p', 'empty', '找不到符合的現貨商品，試試其他搜尋或篩選條件。');
+    const inventoryAvailable = stock.products.some(hasStockQuantity);
     const more = element('button', 'button stock-load-more', '顯示更多');
     more.type = 'button';
     catalog.append(controls, summary, sheet, more, empty);
@@ -969,6 +970,8 @@
       summary.textContent = '共 ' + results.length + ' 款現貨商品';
       sheet.hidden = results.length === 0;
       empty.hidden = results.length > 0;
+      empty.textContent = !inventoryAvailable && filterQuantity ? '庫存資料暫時未同步。選「全部庫存」可查看商品。' :
+        '找不到符合的現貨商品，試試其他搜尋或篩選條件。';
     }
     for (const [category, label] of [['', '全部'], ...stockAlbumCategories, ['unclassified', '未分類']]) {
       const button = element('button', 'filter', label);
