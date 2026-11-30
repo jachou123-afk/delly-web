@@ -24,7 +24,7 @@ const count = {};
 const items = [];
 
 for (const row of source.products) {
-  const { sku, name, unit, variant, stockSku, tiers, albumCategory, image, imageSha256, erpStyle,
+  const { sku, name, unit, variant, stockSku, tiers, albumCategory, image, imageSha256, erpStyle, albumListedOn,
     gallery = [], specs = [], storage = 'bundle', additionalAlbumCategories = [] } = row;
   assert(typeof sku === 'string' && skuPattern.test(sku) && sku.length <= 60 && !ids.has(sku),
     '無效或重複的現貨貨號');
@@ -34,6 +34,8 @@ for (const row of source.products) {
   assert(stockSku === undefined || (typeof stockSku === 'string' && skuPattern.test(stockSku) &&
     cleanText(variant) && sku.startsWith(stockSku + '-') && /^[0-9]+$/.test(sku.slice(stockSku.length + 1))), sku);
   assert(albumCategory === undefined || albumCategories.has(albumCategory), '無法辨識現貨相簿分類：' + sku);
+  assert(albumListedOn === undefined || (typeof albumListedOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(albumListedOn) &&
+    Number.isFinite(Date.parse(albumListedOn)) && new Date(albumListedOn).toISOString().slice(0, 10) === albumListedOn), sku);
   assert(Array.isArray(additionalAlbumCategories) &&
     additionalAlbumCategories.every((category) => albumCategories.has(category) && category !== albumCategory) &&
     new Set(additionalAlbumCategories).size === additionalAlbumCategories.length, sku);
@@ -77,6 +79,7 @@ for (const row of source.products) {
     images, storage,
     product: { sku, name, unit, ...(variant ? { variant } : {}), ...(stockSku ? { stockSku } : {}),
       ...(albumCategory ? { albumCategory } : {}),
+      ...(albumListedOn ? { albumListedOn } : {}),
       ...(additionalAlbumCategories.length ? { additionalAlbumCategories } : {}),
       ...(productSpecs.length ? { specs: productSpecs.map(({ label, value }) => ({ label, value })) } : {}),
       tiers: prices, image: cover, ...(details.length ? { galleryImages: details } : {}) },

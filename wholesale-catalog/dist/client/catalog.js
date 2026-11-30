@@ -634,6 +634,23 @@
     return stockAlbumMemberships(product).map((category) => stockAlbumCategories.get(category)).join('、') || '未分類';
   }
 
+  function albumWeekStart(listedOn) {
+    if (!listedOn) return null;
+    const day = new Date(listedOn + 'T00:00:00Z');
+    if (!Number.isFinite(day.getTime())) return null;
+    // The input is already a Taipei calendar date. UTC arithmetic keeps the date independent of the browser time zone.
+    day.setUTCDate(day.getUTCDate() - (day.getUTCDay() + 6) % 7);
+    return day.toISOString().slice(0, 10);
+  }
+
+  function albumWeekLabel(week) {
+    const end = new Date(week + 'T00:00:00Z');
+    end.setUTCDate(end.getUTCDate() + 6);
+    const last = end.toISOString().slice(0, 10);
+    const endLabel = last.slice(last.slice(0, 4) === week.slice(0, 4) ? 5 : 0);
+    return week.replaceAll('-', '/') + '～' + endLabel.replaceAll('-', '/');
+  }
+
   function stockSpecSummary(product) {
     const specs = product.specs ?? [];
     const size = specs.find(({ label }) => label === '商品尺寸' || label === '尺寸') ??
@@ -886,7 +903,20 @@
     customMinimum.step = '1';
     customField.hidden = true;
     customField.append(customMinimum);
-    refinements.append(filters, inventoryField, customField);
+    const albumWeeks = new Map(stock.products.map((product) => [product.sku, albumWeekStart(product.albumListedOn)]));
+    const weeks = [...new Set(albumWeeks.values())];
+    const weekField = element('label', 'stock-filter-field', '相簿上架週');
+    const weekFilter = element('select');
+    const weekChoices = [['', '不限'], ...weeks.filter(Boolean).sort((a, b) => b.localeCompare(a))
+      .map((week) => [week, albumWeekLabel(week)])];
+    if (weeks.includes(null)) weekChoices.push(['unknown', '日期未確認']);
+    for (const [value, label] of weekChoices) {
+      const option = element('option', '', label);
+      option.value = value;
+      weekFilter.append(option);
+    }
+    weekField.append(weekFilter);
+    refinements.append(filters, inventoryField, customField, weekField);
     controls.append(search, refinements);
     const summary = element('p', 'results-label list-info');
     summary.setAttribute('role', 'status');
@@ -923,13 +953,15 @@
       const minimum = quantityRule === 'custom' ? customMinimum.valueAsNumber : Number(quantityRule);
       const filterQuantity = quantityRule !== '' && Number.isSafeInteger(minimum) &&
         minimum >= (quantityRule === 'custom' ? 1 : 0);
+      const selectedWeek = weekFilter.value;
       results = stock.products.filter((product) => {
         const memberships = stockAlbumMemberships(product);
         const matchesAlbum = selected === 'unclassified' ? memberships.length === 0 :
           !selected || memberships.includes(selected);
         const matchesQuantity = !filterQuantity || (hasStockQuantity(product) &&
           (minimum === 0 ? product.availableQuantity === 0 : product.availableQuantity >= minimum));
-        return matchesAlbum && matchesQuantity &&
+        const matchesWeek = !selectedWeek || albumWeeks.get(product.sku) === (selectedWeek === 'unknown' ? null : selectedWeek);
+        return matchesAlbum && matchesQuantity && matchesWeek &&
           matchesSearch({ code: product.sku, name: product.name + (product.variant ?? '') + stockAlbumLabel(product) }, terms);
       });
       list.replaceChildren();
@@ -955,6 +987,7 @@
       renderResults();
     });
     customMinimum.addEventListener('input', renderResults);
+    weekFilter.addEventListener('change', renderResults);
     input.addEventListener('input', renderResults);
     app.replaceChildren(hero, catalog);
     renderResults();
@@ -982,6 +1015,7 @@
     if (product.variant) entries.push(['規格', product.variant]);
     entries.push(['相簿分類', stockAlbumLabel(product)], ['計價單位', product.unit],
       ['庫存資訊', stockInventoryLabel(stock)]);
+    if (product.albumListedOn) entries.push(['相簿上架日期', product.albumListedOn.replaceAll('-', '/')]);
     info.append(element('h2', '', '商品資訊'), factList(entries));
     layout.append(productGallery(product), info);
     const actions = element('div', 'actions detail-actions stock-detail-actions');
