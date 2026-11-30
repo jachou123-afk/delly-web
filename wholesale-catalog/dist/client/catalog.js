@@ -924,7 +924,7 @@
     const list = element('ul', 'quote-list');
     list.setAttribute('role', 'list');
     sheet.append(list);
-    const empty = element('p', 'empty', '找不到符合的現貨商品，試試其他搜尋或篩選條件。');
+    const empty = element('p', 'empty');
     const inventoryAvailable = stock.products.some(hasStockQuantity);
     const more = element('button', 'button stock-load-more', '顯示更多');
     more.type = 'button';
@@ -967,11 +967,17 @@
       });
       list.replaceChildren();
       appendResults();
-      summary.textContent = '共 ' + results.length + ' 款現貨商品';
+      let resultLabel = '商品';
+      if (filterQuantity) {
+        if (minimum === 0) resultLabel = '沒貨商品';
+        else if (minimum === 1) resultLabel = '有貨商品';
+        else resultLabel = `庫存 ${formatAmount.format(minimum)} 件以上的商品`;
+      }
+      summary.textContent = `共 ${formatAmount.format(results.length)} 款${resultLabel}`;
       sheet.hidden = results.length === 0;
       empty.hidden = results.length > 0;
       empty.textContent = !inventoryAvailable && filterQuantity ? '庫存資料暫時未同步。選「全部庫存」可查看商品。' :
-        '找不到符合的現貨商品，試試其他搜尋或篩選條件。';
+        '找不到符合條件的商品，試試其他搜尋或篩選條件。';
     }
     for (const [category, label] of [['', '全部'], ...stockAlbumCategories, ['unclassified', '未分類']]) {
       const button = element('button', 'filter', label);
