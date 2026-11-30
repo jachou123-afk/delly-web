@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#112340">
+  <meta name="robots" content="noindex, nofollow">
+  <title>長頸鹿內部報價系統｜員工入口</title>
+  <link rel="stylesheet" href="/portal.css">
+  <script defer src="/portal.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+        <span>長頸鹿內部報價系統</span>
+      </a>
+      <div class="header-controls">
+        <nav id="catalog-modes" class="modes" aria-label="供貨方式" hidden>
+          <button type="button" data-mode="stock" aria-pressed="true">現貨庫存</button>
+          <button type="button" data-mode="mainland" aria-pressed="false">大陸直發</button>
+        </nav>
+        <button id="logout" class="header-button" type="button" hidden>登出</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <p id="page-error" class="feedback" role="alert" hidden></p>
+    <section id="access-view" class="access-card" aria-labelledby="access-title">
+      <h1 id="access-title" tabindex="-1">員工入口</h1>
+      <p id="access-description" role="status">正在確認登入狀態…</p>
+      <a id="line-login" class="line-login" href="/auth/line" hidden>
+        <img src="/line-login.png" alt="使用 LINE 登入" width="303" height="88">
+      </a>
+      <div id="request" class="request" hidden>
+        <label for="request-code">申請編號</label>
+        <div class="request-actions">
+          <input id="request-code" type="text" readonly spellcheck="false" autocomplete="off">
+          <button id="copy-code" class="button" type="button">複製</button>
+        </div>
+        <p id="code-feedback" role="status">請把申請編號提供給管理員。</p>
+      </div>
+      <button id="refresh-session" class="button" type="button" hidden>重新確認狀態</button>
+      <noscript><p>請開啟 JavaScript 以使用員工入口。</p></noscript>
+    </section>
+
+    <section id="catalog-view" class="catalog" aria-labelledby="catalog-title" hidden>
+      <div class="catalog-heading">
+        <h1 id="catalog-title" tabindex="-1">現貨庫存</h1>
+        <p id="inventory-updated" class="inventory-updated" hidden></p>
+      </div>
+      <div class="catalog-controls">
+        <label class="search-wrap">
+          <span class="sr-only">搜尋商品名稱或貨號</span>
+          <span class="search-icon" aria-hidden="true"></span>
+          <input id="search" type="search" autocomplete="off" placeholder="輸入商品名稱或貨號，可用空格分隔">
+        </label>
+        <div class="refinements">
+          <label id="stock-filter-wrap" class="filter-field">
+            庫存
+            <select id="stock-filter">
+              <option value="available">有貨</option>
+              <option value="sold-out">沒貨（0 件）</option>
+              <option value="any">全部庫存</option>
+            </select>
+          </label>
+          <label id="category-wrap" class="filter-field" hidden>
+            分類
+            <select id="category"><option value="">全部分類</option></select>
+          </label>
+        </div>
+      </div>
+      <p id="catalog-status" class="catalog-status" role="status"></p>
+      <button id="retry-catalog" class="button" type="button" hidden>重新載入商品</button>
+      <ul id="products" class="product-list" hidden></ul>
+      <button id="load-more" class="button load-more" type="button" hidden>載入更多</button>
+    </section>
+  </main>
+
+  <dialog id="product-dialog" aria-labelledby="detail-title">
+    <div class="dialog-header">
+      <h2 id="detail-title"></h2>
+      <form method="dialog"><button class="button" type="submit">關閉</button></form>
+    </div>
+    <div id="detail-body" class="detail-body"></div>
+  </dialog>
+</body>
+</html>

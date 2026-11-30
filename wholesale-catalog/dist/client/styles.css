@@ -27,7 +27,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .site-header { background: var(--navy); color: var(--white); }
 .site-header-inner { min-height: 3.8rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .brand { display: inline-flex; gap: .62rem; align-items: center; font-size: 1.08rem; font-weight: 850; letter-spacing: .045em; line-height: 1.2; }
-.fulfillment-nav { display: grid; grid-template-columns: repeat(2, minmax(7.3rem, 1fr)); gap: .45rem; }
+.fulfillment-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
 .fulfillment-nav a {
   display: flex;
   align-items: center;
@@ -48,7 +48,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 @media (max-width: 34rem) {
   .site-header-inner { flex-direction: column; align-items: stretch; gap: .55rem; padding-block: .55rem; }
   .brand { align-self: flex-start; }
-  .fulfillment-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fulfillment-nav a { padding-inline: .35rem; }
 }
 .brand-mark { display: grid; grid-template-columns: repeat(2, .48rem); gap: .17rem; padding: .45rem; border: 1px solid #ffffff32; border-radius: .28rem; }
 .brand-mark span { width: .48rem; height: .48rem; border-radius: .12rem; background: var(--amber); }

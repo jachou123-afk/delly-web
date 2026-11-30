@@ -1,0 +1,6 @@
+.dev.vars
+.env
+.env.*
+.wrangler/
+dist/server/
+node_modules/

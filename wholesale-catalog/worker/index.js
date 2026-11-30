@@ -4,6 +4,7 @@ import { internalProductSearch } from './internal-product-index.js';
 import { stockProductIndex } from './stock-product-index.js';
 import { withAvailableStock } from './stock-availability.js';
 import { stockMediaResponse } from './stock-media.js';
+import { getStaffAccessResponse } from './staff-access.js';
 
 const queuePath = '/api/ad-selections';
 const productSearchPath = '/api/product-search';
@@ -292,6 +293,11 @@ export function createWorker(loadCatalog = loadAssetCatalog) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
+      const staffAccess = getStaffAccessResponse(request, env, url, {
+        ownerSignedIn, stockProductIndex, withAvailableStock,
+        loadMainland: (bindings, origin) => assetJson(bindings, origin, '/catalog-data.js', 'catalogProducts'),
+      });
+      if (staffAccess) return staffAccess;
       if (url.pathname.startsWith('/api/stock-media/') || url.pathname.startsWith('/api/internal/stock-media/')) {
         const media = await stockMediaResponse(request, env, url.pathname, ownerSignedIn(request, env));
         return media ?? new Response(null, { status: 404 });
