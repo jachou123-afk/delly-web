@@ -10,8 +10,8 @@ const { checkedAt, checkedAtLabel, stockThreshold, stockThresholdUnit } = source
 assert(source.version === 1 && Number.isFinite(Date.parse(checkedAt)) &&
   typeof checkedAtLabel === 'string' && checkedAtLabel.trim() &&
   Number.isSafeInteger(stockThreshold) && stockThreshold >= 0 && stockThresholdUnit === '件');
-assert(Array.isArray(source.products) && source.products.length > 0 && source.products.length <= 1000,
-  '每份現貨目錄須有 1 到 1000 款商品');
+assert(Array.isArray(source.products) && source.products.length > 0 && source.products.length <= 2000,
+  '每份現貨目錄須有 1 到 2000 款商品');
 
 const cleanText = (text) => typeof text === 'string' && text.trim().length > 0 && !/[\x00-\x1f\x7f]/.test(text);
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
