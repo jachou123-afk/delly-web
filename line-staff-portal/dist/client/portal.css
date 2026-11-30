@@ -51,6 +51,9 @@ button:disabled { cursor: default; opacity: .65; }
 .request p { margin-top: .55rem; font-size: .875rem; }
 .button { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; padding: .34rem .7rem; color: var(--navy); background: var(--white); border: 1px solid var(--border); border-radius: .32rem; font-size: .9rem; font-weight: 700; }
 .button:hover:not(:disabled) { background: #edf4fc; border-color: #597698; }
+.request-access { margin-top: 1.25rem; padding-inline: 1rem; background: var(--amber); border-color: var(--amber); }
+.request-access:hover:not(:disabled) { background: #f5d468; border-color: var(--navy); }
+.access-card .apply-feedback { margin-top: .55rem; }
 #refresh-session { margin-top: .85rem; }
 .request + #refresh-session { margin-top: 0; }
 .request[hidden] + #refresh-session { margin-top: 1rem; }

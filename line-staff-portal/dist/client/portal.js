@@ -7,6 +7,8 @@
   const accessDescription = byId('access-description');
   const pageError = byId('page-error');
   const login = byId('line-login');
+  const apply = byId('request-access');
+  const applyFeedback = byId('apply-feedback');
   const request = byId('request');
   const requestCode = byId('request-code');
   const codeFeedback = byId('code-feedback');
@@ -101,6 +103,9 @@
     catalog.hidden = !approved;
     access.hidden = approved;
     logout.hidden = !['approved', 'pending', 'revoked'].includes(status);
+    login.hidden = status !== 'anonymous';
+    apply.hidden = status !== 'unconfigured';
+    applyFeedback.hidden = true;
 
     if (approved) {
       requestCode.value = '';
@@ -116,11 +121,10 @@
     const message = sessionMessages[status] ?? ['員工入口', '暫時無法確認登入狀態，請再試一次。'];
     accessTitle.textContent = message[0];
     accessDescription.textContent = message[1];
-    login.hidden = status !== 'anonymous';
     requestCode.value = typeof session.requestId === 'string' ? session.requestId : '';
     request.hidden = status !== 'pending' || !requestCode.value;
     codeFeedback.textContent = '請把申請編號提供給管理員。';
-    refresh.hidden = !['pending', 'unconfigured', 'error'].includes(status);
+    refresh.hidden = !['pending', 'error'].includes(status);
     if (focus || wasApproved) accessTitle.focus();
   }
 
@@ -128,6 +132,7 @@
     if (checking || leaving) return;
     checking = true;
     refresh.disabled = true;
+    apply.disabled = true;
     try {
       const { data } = await json('/api/session');
       if (!data || (data.status !== 'approved' && !Object.hasOwn(sessionMessages, data.status))) {
@@ -147,8 +152,15 @@
     } finally {
       checking = false;
       refresh.disabled = false;
+      apply.disabled = false;
     }
   }
+
+  apply.addEventListener('click', async () => {
+    await checkSession();
+    if (status === 'anonymous') location.assign(login.href);
+    else if (status === 'unconfigured') applyFeedback.hidden = false;
+  });
 
   function productCategories(product) {
     if (mode === 'mainland') return typeof product.category === 'string' && product.category ? [product.category] : [];
