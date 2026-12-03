@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from dispatch_pricing import (LEGACY, TIERED, tier_price, apply_item_pricing,
+from dispatch_pricing import (FIXED_12, LEGACY, TIERED, tier_price, apply_item_pricing,
                               batch_pricing_errors, pricing_check, pricing_errors)
 from dispatch_manager import (DispatchError, apply_batch_pricing, approve_batch,
                               batch_digest, catalog, content_digest, digest,
@@ -26,6 +26,28 @@ from batch_cost_audit import batch_signature, run_batch_audit
 ])
 def test_direct_decimal_ceiling_and_threshold(cost, margin, price):
     assert tier_price(cost) == (Decimal(cost), margin, price)
+
+
+@pytest.mark.parametrize("cost,price", [
+    ("0.88", 1), ("0.88000000000000000000001", 2),
+    ("39.9", 46), ("40", 46), ("88", 100),
+])
+def test_fixed_12_uses_exact_cost_and_ceiling(cost, price):
+    batch = ready_batch(numbers=(1,))
+    item = batch["items"][0]
+    item["source"]["block"][1][10] = cost
+    priced = apply_item_pricing(item, FIXED_12)
+    assert priced["source"] == item["source"]
+    assert priced["pricing"]["cost"] == cost
+    assert priced["pricing"]["margin_percent"] == 12
+    assert priced["pricing"]["price"] == price
+    assert f"售價{price}元/個" in priced["copy"]
+
+
+def test_supported_item_policy_cannot_differ_from_its_batch():
+    batch = apply_batch_pricing(ready_batch(numbers=(1,)), FIXED_12, "測試")
+    batch["items"][0] = apply_item_pricing(batch["items"][0], TIERED)
+    assert batch_pricing_errors(batch)
 
 
 @pytest.mark.parametrize("value", [True, False, None, "", "NaN", "Infinity", "0", "-1", "=40"])
@@ -163,11 +185,12 @@ def test_tiered_cost_gate_does_not_depend_on_legacy_source_flag():
         approve_batch(batch, products, [], "測試", batch_review=True)
 
 
-def test_fresh_cost_audit_approval_second_check_and_zip_share_frozen_new_price():
+@pytest.mark.parametrize("policy,price", [(TIERED, 55), (FIXED_12, 55)])
+def test_fresh_cost_audit_approval_second_check_and_zip_share_frozen_new_price(policy, price):
     store = CloudDispatchStore(FakeSpreadsheet())
-    batch = apply_batch_pricing(ready_batch(store), TIERED, "測試")
+    batch = apply_batch_pricing(ready_batch(store), policy, "測試")
     audit = run_batch_audit(store, batch, [i["id"] for i in batch["items"]])
-    assert all(row["本批重算售價"] == 55 and row["本批定價核對"] == "一致" for row in audit["rows"])
+    assert all(row["本批重算售價"] == price and row["本批定價核對"] == "一致" for row in audit["rows"])
     approved = approve_batch(batch, store.catalog(), [], "測試", batch_review=True)
     saved = store.save_batch(approved)
     run = prepare_workbench(store, saved, [i["id"] for i in saved["items"]], "測試", history_checked=True)
@@ -175,7 +198,7 @@ def test_fresh_cost_audit_approval_second_check_and_zip_share_frozen_new_price()
         copies = [package.read(name).decode("utf-8-sig") for name in package.namelist()
                   if name.endswith(".txt") and "/" in name]
     assert copies == [i["copy"] for i in saved["items"]]
-    assert all("售價55元/個" in copy for copy in copies)
+    assert all(f"售價{price}元/個" in copy for copy in copies)
     tampered = deepcopy(saved)
     tampered["pricing_policy"] = LEGACY
     with pytest.raises(DispatchError):
