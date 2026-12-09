@@ -4,7 +4,7 @@ import streamlit as st
 from dispatch_images import extract_sheet_images, match_image_pack
 from dispatch_manager import digest
 from dispatch_storage import (MAX_IMAGE_MB, MAX_NAS_ORIGINAL_MB, asset_bytes,
-                              validate_image, nas_original_bytes, validate_nas_original)
+                              validate_image, nas_original_bytes)
 from image_limits import MAX_LINE_IMAGES, MAX_PRODUCT_ORIGINALS
 from product_images import subject_key, unique_proposals
 from image_thumbnails import display_bytes
@@ -22,7 +22,12 @@ def render_quote_images(key, *, title="本款原圖（隨報價保存到圖庫�
     st.markdown("#### " + title)
     st.caption(caption)
     max_mb = MAX_NAS_ORIGINAL_MB if nas_originals else MAX_IMAGE_MB
-    validator = validate_nas_original if nas_originals else validate_image
+    validator = validate_image
+    if nas_originals:
+        # Resolve the deployed NAS policy at render time. A Streamlit rerun
+        # can retain image-UI modules and their old imported callables.
+        from dispatch_storage import validate_nas_original
+        validator = validate_nas_original
     decode = nas_original_bytes if nas_originals else asset_bytes
     uploads = st.file_uploader("本款商品原圖", type=["jpg", "jpeg", "png", "webp"],
                                accept_multiple_files=True, max_upload_size=max_mb, key=key)

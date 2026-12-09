@@ -2,8 +2,7 @@
 from copy import deepcopy
 
 from dispatch_manager import DispatchError, now
-from dispatch_storage import (nas_original_bytes as asset_bytes,
-                              validate_nas_original as validate_image)
+from dispatch_storage import nas_original_bytes as asset_bytes
 from nas_dispatch_storage import NasDispatchStore
 from product_images import checked_nas_originals as checked_assets, subject_key
 from quote_image_repair import _current_source
@@ -83,6 +82,8 @@ def inspect_nas_files(store, plan, assets):
 
 def read_bound_originals(store, plan):
     """Read exactly the current binding, in its saved order, with no display fallback."""
+    from dispatch_storage import validate_nas_original
+
     source, binding = _current_binding(store, plan, required=True)
     identities = list(binding["assets"])
     loaded = store.get_assets(identities)
@@ -91,7 +92,7 @@ def read_bound_originals(store, plan):
     originals = []
     for identity in identities:
         asset = loaded[identity]
-        clean = validate_image(asset_bytes(asset), asset["name"])
+        clean = validate_nas_original(asset_bytes(asset), asset["name"])
         if clean["sha256"] != identity or clean["mime"] != asset.get("mime") or asset.get("_cloud_backup"):
             raise DispatchError("已綁定原圖 SHA-256 不一致；未使用其他圖片替代")
         originals.append(clean)

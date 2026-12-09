@@ -2,8 +2,7 @@
 from copy import deepcopy
 
 from dispatch_manager import DispatchError, digest, now
-from dispatch_storage import (nas_original_bytes as asset_bytes, encode_record,
-                              validate_nas_original as validate_image)
+from dispatch_storage import nas_original_bytes as asset_bytes, encode_record
 from image_limits import MAX_PRODUCT_ORIGINALS
 from nas_dispatch_storage import NasDispatchStore, _same_location
 from product_images import (PRODUCT_IMAGE_SHEET, checked_nas_originals as checked_assets,
@@ -49,6 +48,8 @@ def _unchanged(store, plan, old):
 
 def _strict_originals(store, ids, expected=None):
     """Require every index, then fresh NAS originals; no legacy/display fallback."""
+    from dispatch_storage import validate_nas_original
+
     locations = store.image_locations(ids)
     if set(locations) != set(ids):
         raise DispatchError("既有原圖缺少完整 NAS 位置；未追加或重傳舊圖")
@@ -60,7 +61,7 @@ def _strict_originals(store, ids, expected=None):
         nas.check_root()
         for identity in ids:
             loaded = nas.get_asset(locations[identity])
-            clean = validate_image(asset_bytes(loaded), loaded["name"])
+            clean = validate_nas_original(asset_bytes(loaded), loaded["name"])
             if (clean["sha256"] != identity or clean["mime"] != locations[identity]["mime"]
                     or len(asset_bytes(clean)) != locations[identity]["size"]
                     or loaded.get("_cloud_backup")):

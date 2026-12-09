@@ -370,3 +370,81 @@ def test_main_app_routes_to_image_repair_without_cost_settings_parsing_or_cloud_
     assert app.session_state["test_repair_settings_calls"] == 0
     assert not app.text_area and not app.number_input
     assert not app.error
+
+
+def test_nas_supplement_uploader_and_readback_resolve_current_policy(monkeypatch):
+    import hashlib
+
+    import image_thumbnails
+    import product_image_ui
+    import quote_image_append
+    import quote_image_inspection
+
+    # Simulate a worker retaining helper-module references from the 64 MP release.
+    monkeypatch.setattr(product_image_ui, "validate_nas_original", validate_image, raising=False)
+    monkeypatch.setattr(image_thumbnails, "validate_nas_original", validate_image, raising=False)
+    monkeypatch.setattr(quote_image_append, "validate_image", validate_image, raising=False)
+    monkeypatch.setattr(quote_image_inspection, "validate_image", validate_image, raising=False)
+
+    output = BytesIO()
+    with Image.new("L", (8250, 8000), 100) as image:
+        image.save(output, "JPEG")
+    raw = output.getvalue()
+    with pytest.raises(ValueError, match="6400 萬像素"):
+        validate_image(raw, "supplement.jpg")
+
+    app = AppTest.from_string("""
+from copy import deepcopy
+from io import BytesIO
+from unittest.mock import patch
+import streamlit as st
+import quote_image_append_ui as append_ui
+from quote_image_repair_ui import render_image_repair
+from test_quote_image_append import fixture
+
+if "test_store" not in st.session_state:
+    sheet, store, network, plan, originals, _ = fixture()
+    st.session_state.update(
+        test_store=store, test_sheet=sheet, test_network=network,
+        test_rows=deepcopy(sheet.sheets["G正版"].rows), test_originals=originals,
+    )
+
+def uploader(label, **kwargs):
+    raw = st.session_state.get("test_nas_jpeg")
+    if label != "本款商品原圖" or raw is None:
+        return None
+    assert kwargs["max_upload_size"] == 32
+    uploaded = BytesIO(raw)
+    uploaded.name = "supplement.jpg"
+    return [uploaded]
+
+with patch.object(st, "file_uploader", uploader), \\
+     patch.object(append_ui, "paced_nas_store", lambda store, **kwargs: store):
+    render_image_repair(lambda: st.session_state["test_store"])
+""", default_timeout=20).run()
+    load(search(app, "TEST-1650"))
+    assert app.session_state[PREFIX + "plan"]["nas_originals"] is True
+    assert any("NAS JPEG 上限 6600 萬像素" in item.value for item in app.caption)
+    app.session_state["test_nas_jpeg"] = raw
+    app.run()
+    assert not app.exception and not app.error
+
+    confirm = "我已核對補充原圖與本款同款，並確認保留既有主圖與順序"
+    save_button = "只追加本款補充原圖（保留主圖）"
+    widget(app, "checkbox", confirm).check().run()
+    assert not widget(app, "button", save_button).disabled
+    widget(app, "button", save_button).click().run()
+    assert not app.exception and not app.error
+    assert any('"mode": "append_original"' in value.value for value in app.code)
+
+    raw_sha = hashlib.sha256(raw).hexdigest()
+    old_shas = [asset["sha256"] for asset in app.session_state["test_originals"]]
+    binding = app.session_state["test_store"].product_image_bindings()["G正版:no1650"]
+    assert binding["assets"] == [*old_shas, raw_sha]
+    assert app.session_state["test_network"].uploads() == [raw]
+    assert app.session_state["test_sheet"].sheets["G正版"].rows == app.session_state["test_rows"]
+
+    load(app)
+    widget(app, "button", "讀取這款已綁定原圖").click().run()
+    assert not app.exception and not app.error
+    assert any(element.proto.label == "下載原圖 3" for element in app.get("download_button"))

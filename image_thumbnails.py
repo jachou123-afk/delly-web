@@ -5,7 +5,7 @@ from PIL import Image, ImageOps
 
 from dispatch_manager import DispatchError
 from dispatch_storage import (MAX_IMAGE_PIXELS, asset_bytes, validate_image,
-                              nas_original_bytes, validate_nas_original)
+                              nas_original_bytes)
 
 THUMB_VERSION = 1
 THUMB_SIDE = 640
@@ -31,7 +31,10 @@ def display_bytes(data, *, nas_original=False):
         if opened.width * opened.height <= MAX_IMAGE_PIXELS:
             return data
         fmt = opened.format
-        validator = validate_nas_original if nas_original else validate_image
+        validator = validate_image
+        if nas_original:
+            from dispatch_storage import validate_nas_original
+            validator = validate_nas_original
         validator(data, "display-original")
         _reduce_large(opened, 1600)
         im = ImageOps.exif_transpose(opened)
@@ -55,7 +58,10 @@ def check_thumbnail(asset):
 
 def make_thumbnail(asset, *, nas_original=False):
     decode = nas_original_bytes if nas_original else asset_bytes
-    validator = validate_nas_original if nas_original else validate_image
+    validator = validate_image
+    if nas_original:
+        from dispatch_storage import validate_nas_original
+        validator = validate_nas_original
     clean = validator(decode(asset), asset["name"])
     with Image.open(BytesIO(decode(clean))) as opened:
         _reduce_large(opened, THUMB_SIDE)

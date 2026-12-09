@@ -94,8 +94,13 @@ def render_image_repair(get_store, *, get_paced_store=None):
     image_key = PREFIX + "uploads_" + digest([plan["snapshot_digest"], st.session_state.get(PREFIX + "generation", 0)])[:20]
     nas_originals = plan.get("nas_originals") is True
     max_mb = MAX_NAS_ORIGINAL_MB if nas_originals else MAX_IMAGE_MB
+    pixel_caption = ""
+    if nas_originals:
+        import dispatch_storage
+        jpeg_limit = getattr(dispatch_storage, "MAX_NAS_JPEG_PIXELS", dispatch_storage.MAX_JPEG_PIXELS)
+        pixel_caption = f"NAS JPEG 上限 {jpeg_limit // 10000} 萬像素。"
     assets, errors = render_quote_images(image_key, title="本款原圖（只補圖片）",
-                                         caption=f"每款最多 {MAX_PRODUCT_ORIGINALS} 張原圖，單張 {max_mb} MiB（超過 2 MiB 需使用 NAS 商品圖庫）。請核對圖片上的型號與上方商品一致。",
+                                         caption=f"每款最多 {MAX_PRODUCT_ORIGINALS} 張原圖，單張 {max_mb} MiB（超過 2 MiB 需使用 NAS 商品圖庫）。{pixel_caption}請核對圖片上的型號與上方商品一致。",
                                          nas_originals=nas_originals)
     selection = digest([plan["snapshot_digest"], [a["sha256"] for a in assets], errors])
     if st.session_state.get(PREFIX + "report_selection") != selection:
