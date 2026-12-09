@@ -30,6 +30,7 @@ MAX_LEGACY_IMAGE_BYTES = 2 * 1024 * 1024  # Larger originals use NAS, not Sheets
 MAX_IMAGE_PIXELS = 25_000_000
 MAX_PNG_PIXELS = 41_000_000  # Bound decoding; resize before application preview conversions.
 MAX_JPEG_PIXELS = 64_000_000  # JPEG previews use decoder downsampling before loading.
+MAX_NAS_JPEG_PIXELS = 66_000_000
 
 
 def serialize(value):
@@ -87,18 +88,19 @@ def validate_image(data, name):
 
 
 def validate_nas_original(data, name):
-    """NAS original-only capacity; ordinary image entry points remain 20 MiB."""
-    return _validate_image(data, name, MAX_NAS_ORIGINAL_BYTES, MAX_NAS_ORIGINAL_MB)
+    """Apply the NAS-only limits for original bytes and JPEG dimensions."""
+    return _validate_image(data, name, MAX_NAS_ORIGINAL_BYTES, MAX_NAS_ORIGINAL_MB,
+                           jpeg_pixel_limit=MAX_NAS_JPEG_PIXELS)
 
 
-def _validate_image(data, name, byte_limit, megabytes):
+def _validate_image(data, name, byte_limit, megabytes, *, jpeg_pixel_limit=MAX_JPEG_PIXELS):
     if not data or len(data) > byte_limit:
         raise DispatchError(f"每張圖片需為非空檔案且不超過 {megabytes} MB；保留原檔，不自動壓縮")
     try:
         with Image.open(BytesIO(data)) as image:
             if image.format not in ("JPEG", "PNG", "WEBP"):
                 raise DispatchError("請使用 JPG、PNG、WebP 靜態商品圖，且不超過 2500 萬像素")
-            pixel_limit = {"JPEG": MAX_JPEG_PIXELS, "PNG": MAX_PNG_PIXELS}.get(image.format, MAX_IMAGE_PIXELS)
+            pixel_limit = {"JPEG": jpeg_pixel_limit, "PNG": MAX_PNG_PIXELS}.get(image.format, MAX_IMAGE_PIXELS)
             if image.width * image.height > pixel_limit:
                 raise DispatchError(f"圖片超過 {pixel_limit // 10000} 萬像素上限；保留原檔，不自動壓縮")
             if getattr(image, "is_animated", False):

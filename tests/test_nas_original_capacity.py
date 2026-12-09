@@ -14,7 +14,7 @@ from streamlit.testing.v1 import AppTest
 from dispatch_fakes import FakeSpreadsheet, product_rows
 from dispatch_manager import DispatchError
 from dispatch_storage import (CloudDispatchStore, IMAGE_SHEET, MAX_IMAGE_BYTES,
-    MAX_NAS_ORIGINAL_BYTES, MAX_IMAGE_PIXELS, MAX_PNG_PIXELS, MAX_JPEG_PIXELS,
+    MAX_NAS_ORIGINAL_BYTES, MAX_IMAGE_PIXELS, MAX_PNG_PIXELS, MAX_JPEG_PIXELS, MAX_NAS_JPEG_PIXELS,
     asset_bytes, nas_original_bytes, validate_image, validate_nas_original)
 from image_thumbnails import THUMB_BYTES, display_bytes, make_thumbnail
 from nas_dispatch_storage import NasDispatchStore
@@ -121,6 +121,45 @@ def test_append_then_source_refresh_readback_supports_nas_large_original():
     assert receipt["receipt"]["sha256"] == saved["assets"] == verified["receipt"]["sha256"]
     assert not network.uploads()
     assert nas_original_bytes(store.get_asset(new["sha256"])) == raw
+
+
+def test_nas_jpeg_pixel_limit_allows_exact_original_append_and_preview():
+    assert MAX_JPEG_PIXELS == 64_000_000
+    assert MAX_NAS_JPEG_PIXELS == 66_000_000
+    out = BytesIO()
+    with Image.new("L", (8250, 8000), 120) as image:
+        image.save(out, "JPEG")
+    raw = out.getvalue()
+    with pytest.raises(DispatchError, match="6400 萬像素"):
+        validate_image(raw, "supplement.jpg")
+    with pytest.raises(DispatchError, match="6400 萬像素"):
+        display_bytes(raw)
+
+    new = validate_nas_original(raw, "supplement.jpg")
+    sheet, store, network, plan, old, _ = append_fixture()
+    original_rows = deepcopy(sheet.sheets["G正版"].rows)
+    receipt = append_nas_image_repair(
+        store, plan, [new], actor="synthetic", confirmed_same_product=True
+    )["receipt"]
+    assert receipt["main_sha256"] == old[0]["sha256"]
+    assert receipt["sha256"] == [asset["sha256"] for asset in [*old, new]]
+    assert receipt["appended_sha256"] == [hashlib.sha256(raw).hexdigest()]
+    assert network.uploads() == [raw]
+    assert sheet.sheets["G正版"].rows == original_rows
+    assert nas_original_bytes(store.get_asset(new["sha256"])) == raw
+    with Image.open(BytesIO(display_bytes(raw, nas_original=True))) as image:
+        assert max(image.size) <= 1600
+    thumbnail = make_thumbnail(new, nas_original=True)
+    with Image.open(BytesIO(asset_bytes(thumbnail))) as image:
+        assert max(image.size) <= 640
+
+
+def test_nas_jpeg_above_pixel_limit_is_rejected():
+    out = BytesIO()
+    with Image.new("L", (8251, 8000)) as image:
+        image.save(out, "JPEG")
+    with pytest.raises(DispatchError, match="6600 萬像素"):
+        validate_nas_original(out.getvalue(), "oversized.jpg")
 
 
 def test_large_existing_original_without_index_or_binding_is_adopted_without_upload():
