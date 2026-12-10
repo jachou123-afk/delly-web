@@ -7,7 +7,7 @@ import re
 
 
 _NUMBER = r"\d+(?:\.\d+)?"
-_UNIT = r"個|隻|只|盒|套|雙|件|瓶|罐|包|袋|張"
+_UNIT = r"個|隻|只|盒|套|雙|件|瓶|罐|包|袋|張|卷|捲"
 _SIZE = rf"{_NUMBER}(?:\s*[-~～]\s*{_NUMBER})?(?:\s*[*xX×]\s*{_NUMBER})*\s*(?:cm|mm|公分|毫米)"
 _FIELD = re.compile(
     rf"(?P<size_label>產品尺寸|單個尺寸|彩盒尺寸|外箱尺寸|外箱規格)\s*:?\s*(?P<size>{_SIZE})"
