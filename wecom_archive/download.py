@@ -381,21 +381,31 @@ def _database() -> sqlite3.Connection:
 
 CHATRECORD_MEDIA_TYPES = frozenset({"ChatRecordImage", "ChatRecordVideo"})
 MAX_CHATRECORD_ITEMS = 1000
+MAX_CHATRECORD_DEPTH = 8
 MAX_CHATRECORD_MEDIA_CONTENT_BYTES = 1024 * 1024
 
 
 def _chatrecord_media_ids(record):
+    # Share the item budget across the entire forwarded conversation.
+    yield from _walk_chatrecord(record, 1, iter(range(MAX_CHATRECORD_ITEMS)))
+
+
+def _walk_chatrecord(record, depth, budget):
+    if depth > MAX_CHATRECORD_DEPTH:
+        raise ArchiveError("轉發紀錄層數超過安全上限；未判定附件完整")
     if not isinstance(record, dict) or not isinstance(record.get("item"), list):
         raise ArchiveError("轉發紀錄結構不完整；未判定附件完整")
     if len(record["item"]) > MAX_CHATRECORD_ITEMS:
         raise ArchiveError("轉發紀錄項目超過安全上限；未判定附件完整")
     for item in record["item"]:
+        if next(budget, None) is None:
+            raise ArchiveError("轉發紀錄項目超過安全上限；未判定附件完整")
         if not isinstance(item, dict):
             raise ArchiveError("轉發紀錄項目不完整；未判定附件完整")
         kind = item.get("type")
         if kind == "ChatRecordText":
             continue
-        if not isinstance(kind, str) or kind not in CHATRECORD_MEDIA_TYPES:
+        if not isinstance(kind, str) or (kind != "chatrecord" and kind not in CHATRECORD_MEDIA_TYPES):
             raise ArchiveError("轉發紀錄含尚未支援的項目類型；未判定附件完整")
         content = item.get("content")
         if isinstance(content, str):
@@ -416,6 +426,9 @@ def _chatrecord_media_ids(record):
                 raise ArchiveError("轉發媒體內容無法安全解讀；未判定附件完整") from None
         if not isinstance(content, dict):
             raise ArchiveError("轉發媒體內容不是物件；未判定附件完整")
+        if kind == "chatrecord":
+            yield from _walk_chatrecord(content, depth + 1, budget)
+            continue
         identity = content.get("sdkfileid")
         if not isinstance(identity, str) or not identity.strip() or "\x00" in identity:
             raise ArchiveError("轉發媒體缺少有效識別碼；未判定附件完整")

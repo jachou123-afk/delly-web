@@ -81,6 +81,35 @@ def test_forward_bounds_reject_before_registration():
     value["chatrecord"]["item"]=[{}]*(a.MAX_CHATRECORD_ITEMS+1)
     with pytest.raises(a.ArchiveError):list(a._media_ids(value))
 
+
+@pytest.mark.parametrize("native", [False, True])
+def test_nested_forward_preserves_order_and_source(native):
+    record = message(native)["chatrecord"]
+    first, text, last = record["item"][0], record["item"][1], record["item"][-1]
+    child = {"item": [text, last]}
+    nested = {"type": "chatrecord", "content": child if native else json.dumps(child)}
+    record["item"] = [first, nested, first]
+    before = copy.deepcopy(record)
+    assert list(a._chatrecord_media_ids(record)) == ["image-0", "video-0", "image-0"]
+    assert record == before
+
+
+@pytest.mark.parametrize("bad", ['{"item":[],"item":[]}', '{}', '{"item":[{"type":"other"}]}'])
+def test_nested_forward_rejects_invalid_content(bad):
+    with pytest.raises(a.ArchiveError):
+        list(a._chatrecord_media_ids({"item": [{"type": "chatrecord", "content": bad}]}))
+
+
+def test_nested_forward_bounds(monkeypatch):
+    monkeypatch.setattr(a, "MAX_CHATRECORD_ITEMS", 3)
+    child = {"item": [{"type": "ChatRecordText"}]}
+    nested = {"type": "chatrecord", "content": child}
+    with pytest.raises(a.ArchiveError, match="項目超過"):
+        list(a._chatrecord_media_ids({"item": [nested, nested]}))
+    monkeypatch.setattr(a, "MAX_CHATRECORD_DEPTH", 1)
+    with pytest.raises(a.ArchiveError, match="層數超過"):
+        list(a._chatrecord_media_ids({"item": [nested]}))
+
 def test_dryrun_is_readonly_no_lock_privatekey_credentials_or_SDK(seeded):
     before=a.DATABASE.read_bytes();result=dry()
     assert result["unregistered"]==result["referenced_media"]==26
