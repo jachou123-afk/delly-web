@@ -22,7 +22,7 @@ from supplier_names import normalize_vendor, international_rate_for_vendor, vend
 from nas_connection_check import render_nas_connection_check
 # --- 1. 網頁基本設定 ---
 st.set_page_config(page_title="半自動 - 採購報價彙整表", layout="wide")
-st.title("🪐 半自動 - 採購報價彙整表 V87.21.52")
+st.title("🪐 半自動 - 採購報價彙整表 V87.21.53")
 st.caption("報價整理與廣告發送管理，集中在同一個工具。")
 from quote_workbooks import ACTIVE_ID, LEGACY_ID, ACTIVE_TITLE
 st.caption(f"新報價保存至 [{ACTIVE_TITLE}](https://docs.google.com/spreadsheets/d/{ACTIVE_ID}/edit)。"
@@ -713,7 +713,7 @@ if not dispatch_tab.open:
     st.sidebar.caption(f"目前雲端預設:匯率 {settings['ex_rate']} / 國際 {settings['intl_rate']} / 內陸 {settings['dom_rate']}")
 # --- 4. 解析引擎 V12 ---
 # 注意：zhconv 會把「只」轉成「隻」，所有單位 pattern 都需含「隻」
-UNIT_PAT = r'(?:盒|pcs|PCS|只|隻|個|个|雙|双|套|瓶|罐|張|张|卷|捲)'
+UNIT_PAT = r'(?:盒|pcs|PCS|只|隻|個|个|雙|双|套|瓶|罐|張|张|卷|捲|桶|提)'
 EMOJI_PAT = r'[📦💰✅🔥✨🎈🍦🔫⚖️🚜🎯🛻🚗⭐️🎁🎉]'
 
 def clean_product_name(name):
@@ -810,7 +810,7 @@ def weight_field_info(value):
         re.I,
     )
     supported = {
-        "單個重量", "每個重量", "單件重量", "每件重量", "單重",
+        "單個重量", "每個重量", "單件重量", "每件重量", "單套重量", "每套重量", "單重",
         "整箱毛重", "裝箱毛重", "整箱重量", "箱重", "毛重",
         "整箱毛淨重", "箱毛淨重", "毛淨重",
     }
@@ -1408,7 +1408,7 @@ def parse_text(text):
     # whole count and unit; dimension labels must retain explicit cm/mm units.
     # The untouched source remains in raw_text below.
     normalized = re.sub(
-        r"(?m)^\s*裝箱規格\s*[:：]\s*(\d+\s*(?:個|隻|只|盒|套|雙|件|張|卷|捲|pcs))\s*$",
+        r"(?m)^\s*裝箱規格\s*[:：]\s*(\d+\s*(?:個|隻|只|盒|套|雙|件|張|卷|捲|桶|提|pcs))\s*$",
         r"裝箱量:\1", normalized, flags=re.I,
     )
     normalized = re.sub(
@@ -1436,8 +1436,8 @@ def parse_text(text):
     if not normalized.strip():
         return common, []
     number = r"\d+(?:\.\d+)?"
-    units = r"pcs|pc|個|隻|只|雙|盒|套|瓶|罐|包|袋|件|把|張|卷|捲"
-    distinct_units = {"雙", "張", "卷"}
+    units = r"pcs|pc|個|隻|只|雙|盒|套|瓶|罐|包|袋|件|把|張|卷|捲|桶|提"
+    distinct_units = {"雙", "張", "卷", "桶", "提"}
     issues = common["issues"]
     issues.extend(metadata_format_issues(normalized))
     # 未知的「單X價格」不能悄悄退回只有數字、沒有計價單位的成本。
@@ -1479,11 +1479,11 @@ def parse_text(text):
                 common["price_unit"] = canonical_suffix
         extra_tail = tail[suffix_unit.end():] if suffix_unit else tail
         if common["price_unit"]:
-            price_suffix_units = f"{units}|片" if common["price_unit"] == "卷" else units
+            price_suffix_units = f"{units}|片" if common["price_unit"] in {"卷", "桶", "提"} else units
             extra_suffix = re.match(rf"\s*[/／]\s*({price_suffix_units})", extra_tail, re.I)
             if extra_suffix and distinct_units.intersection((common["price_unit"], canonical_unit(extra_suffix[1]))):
                 issues.append("價格含多個計價單位，須先確認原文")
-            if common["price_unit"] == "卷" and re.match(r"\s*元\s*[/／]\s*片", tail):
+            if common["price_unit"] in {"卷", "桶", "提"} and re.match(r"\s*元\s*[/／]\s*片", tail):
                 issues.append("價格前後計價單位不同，須先確認原文")
         if re.match(r"\s*[-~～,]\s*\d", tail):
             issues.append("價格含範圍或不明數字格式，請確認單一進價")
@@ -1514,7 +1514,7 @@ def parse_text(text):
         # Keep the carton basis for distinct retail units explicit.
         distinct_quantity_context = bool(
             common["qty_unit"] in distinct_units
-            or re.search(r"(?:\d|[/／])\s*[雙張卷捲]", qty_line_tail)
+            or re.search(r"(?:\d|[/／])\s*[雙張卷捲桶提]", qty_line_tail)
         )
         mixed_carton_units = distinct_quantity_context and (
             re.search(rf"{number}\s*(?:{units})(?![A-Za-z])", qty_line_tail, re.I)
@@ -1532,11 +1532,19 @@ def parse_text(text):
         or re.search(r"\d+\s*片\s*[/／]\s*箱", cost_basis_text)
     ):
         issues.append("裝箱量以片標示，須先確認每箱卷數")
+    # A pack's contents and minimum order are not its carton quantity.
+    if (common["price_unit"] and common["qty_unit"] != common["price_unit"]
+            and {common["price_unit"], common["qty_unit"]}.intersection({"桶", "提"})):
+        issues.append("計價與裝箱單位不同或缺少桶／提數，須核對每箱計價數量")
+    if re.search(r"(?:單|每)套重量", weight_basis_text) and (
+        common["qty_unit"] != "套" or common["price_unit"] not in ("", "套")
+    ):
+        issues.append("單套重量須搭配按套計價及每箱套數")
     if len(qty_matches) > 1:
         issues.append("存在多個裝箱量，請拆開獨立報價")
     # Explicit units and scope. Bare KG does not establish a carton weight.
     weight_unit = r"kg|公斤|千克|g|公克|克"
-    prefix = rf"(?:單個重量|每個重量|單件重量|每件重量|單重)\s*:?\s*(?:約)?\s*({number})\s*({weight_unit})"
+    prefix = rf"(?:單個重量|每個重量|單件重量|每件重量|單套重量|每套重量|單重)\s*:?\s*(?:約)?\s*({number})\s*({weight_unit})"
     suffix = rf"重量\s*:?\s*(?:約)?\s*({number})\s*({weight_unit})\s*\(\s*(?:單個|每個|單件|每件)\s*\)"
     unit_matches = list(re.finditer(prefix, weight_basis_text, re.I)) + list(re.finditer(suffix, weight_basis_text, re.I))
     unit_values = [float(m[1]) * (1000 if m[2].lower() in ("kg", "公斤", "千克") else 1) for m in unit_matches]
@@ -1604,7 +1612,7 @@ def parse_text(text):
                     common[field] += "（含繩）"
                 break
     # Named metadata must not be swallowed by the product name.
-    meta = rf"^(?:型號|貨號|產品編號|編號|(?:單|每)\s*[A-Za-z0-9\u4e00-\u9fff]{{1,6}}\s*(?:價格|價)|單價|價格|每箱|箱數|裝箱|一箱|單重|單個重量|每個重量|整箱|毛重|箱重|尺寸|產品尺寸|產品\s*:|彩盒|外箱|包裝|單個包裝|材質|材積|端盒|木架|木框|帶鐳|帶雷|USB|配件|電池|\d+\s*(?:個|款|種))"
+    meta = rf"^(?:型號|貨號|產品編號|編號|(?:單|每)\s*[A-Za-z0-9\u4e00-\u9fff]{{1,6}}\s*(?:價格|價)|單價|價格|每箱|箱數|裝箱|一箱|單重|單個重量|每個重量|單套重量|每套重量|整箱|毛重|箱重|尺寸|產品尺寸|產品\s*:|彩盒|外箱|包裝|單個包裝|材質|材積|端盒|木架|木框|帶鐳|帶雷|USB|配件|電池|\d+\s*(?:個|款|種))"
     if len(products) == 1 and codes:
         name_lines = []
         for line in normalized.splitlines():
@@ -1782,7 +1790,7 @@ def confirmed_cost_basis(issues, price_unit, qty_unit, *, unit_confirmed=False,
     """Resolve only explicitly reviewed unit/weight ambiguity, never other guards."""
     result = list(issues)
     if evidence.strip():
-        if unit_confirmed and qty_unit in ("個", "雙", "盒", "套", "瓶", "罐", "包", "袋", "把", "張", "卷"):
+        if unit_confirmed and qty_unit in ("個", "雙", "盒", "套", "瓶", "罐", "包", "袋", "把", "張", "卷", "桶", "提"):
             price_unit = qty_unit
         if weight_confirmed:
             result = [issue for issue in result if issue != "重量欄位「重量」未標明單個或整箱，須確認重量範圍"]
@@ -2388,7 +2396,7 @@ packaging_key = draft_key + "packaging_v87_18_"
 final_color_size = c7.text_input("彩盒尺寸（僅有彩盒依據時填）", value=common_data["color_box_size"], key=packaging_key + "color_size")
 final_outer_size = st.text_input("外箱尺寸 (沒抓到可手動輸入)", value=common_data["outer_box_size"], key=draft_key + "outer_size")
 final_extra = st.text_area("額外備註（保留顏色、材質、端盒、木架等）", value=common_data["extra_tags"], key=packaging_key + "extra")
-unit_options = ["", "個", "雙", "盒", "套", "瓶", "罐", "包", "袋", "把", "張", "卷"]
+unit_options = ["", "個", "雙", "盒", "套", "瓶", "罐", "包", "袋", "把", "張", "卷", "桶", "提"]
 parsed_unit = common_data["qty_unit"]
 final_qty_unit = st.selectbox("装箱及計價單位（必須一致；不同時先人工換算）", unit_options,
                                 index=unit_options.index(parsed_unit) if parsed_unit in unit_options else 0,
