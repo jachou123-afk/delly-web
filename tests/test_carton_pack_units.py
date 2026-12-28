@@ -1,5 +1,6 @@
 """Pack counts, weight scope and round trips through a simulated sheet."""
 import pytest
+from cost_audit import calculate
 
 from test_v74_safety import ns
 from test_v74_ui import paste, save_button
@@ -30,6 +31,7 @@ def test_pack_units_round_trip(body, unit, count, price, grams, kg):
     assert rows[1][7].count("1.05") == 1
     evidence = app.session_state["test_evidence"]
     assert evidence["raw"] == raw and evidence["inputs"]["unit"] == unit
+    assert calculate(evidence["inputs"], "v多品村")["weight"][0] > 0
 
 
 @pytest.mark.parametrize("body", [
