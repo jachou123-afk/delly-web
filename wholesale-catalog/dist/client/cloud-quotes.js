@@ -16,7 +16,7 @@
     panel.hidden=toolbar.hidden=true;
     head.append(title,filter);panel.append(head,note,results,more);toolbar.append(toggle,info);
     controls.after(toolbar,panel);
-    let all=[],books=[],tabs=[],hant={},cached=[],count=0,timer,open=new URLSearchParams(location.search).get('quotes')==='1';
+    let priced=0,all=[],books=[],tabs=[],hant={},cached=[],count=0,timer,open=new URLSearchParams(location.search).get('quotes')==='1';
     const fmt=n=>n.toLocaleString('zh-TW');
     const norm=v=>v.normalize('NFKC').toLowerCase().replace(/[\s._‐‑–—\-／/，,、()]+/g,'').replace(/[\u3400-\u9fff]/g,c=>hant[c]||c).replace(/臺/g,'台');
     function sourceLink(r){
@@ -36,7 +36,7 @@
       main.append(meta,el('h3','',r[3]||'品名見原表'));
       if(r[4])main.append(el('div','source-variant',r[4]));
       main.append(el('small','source-origin',label+' · '+tab+(xls?' · 約第 '+r[1]+' 列':'')));
-      for(const [j,k] of [[5,'10%'],[6,'15%'],[7,'20%'],[8,'原報價']]){
+      for(const [j,k] of [[12,'5%'],[5,'10%'],[11,'13%'],[6,'15%'],[7,'20%'],[8,'原報價']]){
         if(!r[j])continue;
         const v=el('span');v.append(el('small','',k),el('b','','NT$'+Number(r[j]).toLocaleString('zh-TW',{maximumFractionDigits:2})));
         price.append(v);
@@ -65,7 +65,7 @@
       }
       cached=exact.concat(others);count=0;
       title.textContent='雲端報價 · '+fmt(cached.length)+' 筆';
-      note.textContent=cached.length?(exact.length?'貨號完全相符 '+fmt(exact.length)+' 筆優先。':'')+'依來源分列，同款可能有多次報價。下單前請核對原表的日期、規格與起訂量。':'查無符合資料，請試試部分貨號或切換報價單。';
+      note.textContent=cached.length?(exact.length?'貨號完全相符 '+fmt(exact.length)+' 筆優先。':'')+'同款依來源及規格分列。百分比依原表欄名顯示，點選列號可核對當時的報價。':'查無符合資料，請試試部分貨號或切換報價單。';
       results.replaceChildren();append();
     }
     function delayed() {
@@ -84,7 +84,7 @@
       books=data.files;tabs=data.tabs;hant=data.hant;
       const labels=tabs.map(([f,,t])=>norm(books[f][1]+' '+t)),totals=books.map(()=>0);
       all=data.rows.map(r=>{
-        const [f]=tabs[r[0]];totals[f]++;
+        const [f]=tabs[r[0]];totals[f]++;if(r[5]||r[6]||r[7]||r[8]||r[11]||r[12])priced++;
         const sku=norm(r[2]),bgd=norm(r[10]);
         const text=[sku,norm(r[3]),norm(r[4]),bgd,r[9]?'no'+r[9]:'',labels[r[0]]].join('|');
         if(r[10])linked.set(r[10],{sku:r[2],href:sourceLink(r),searchText:r[2]+' '+r[3]+' '+(r[9]?'no'+r[9]:'')});
@@ -95,7 +95,7 @@
       input.placeholder='搜尋品名、廠商貨號或 BGD 編號';
       input.setAttribute('aria-label',input.placeholder);
       const d=new Date(data.asOf).toLocaleDateString('zh-TW',{timeZone:'Asia/Taipei'});
-      info.textContent=books.length+' 份原表 · '+fmt(all.length)+' 筆 · '+d+' 同步';
+      info.textContent=books.length+' 份原表 · '+fmt(all.length)+' 筆紀錄 · '+fmt(priced)+' 筆有報價 · '+d+' 同步';
       input.addEventListener('input',delayed);
       const params=new URLSearchParams(location.search);
       if(!input.value&&params.has('sku')&&params.get('mode')!=='stock')input.value=params.get('sku').slice(0,96);
