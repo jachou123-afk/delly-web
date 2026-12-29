@@ -286,40 +286,13 @@
     return terms.every(({ term, alias }) => key.includes(term) || aliasKey.includes(alias));
   }
 
-  async function loadTrialSources(trialIds) {
-    const response = await fetch('/api/product-search', { cache: 'no-store', credentials: 'same-origin' });
-    if (!response.ok) throw new Error('Trial search unavailable');
-    const payload = await response.json();
-    if (payload.version !== 1 || !Array.isArray(payload.products) || payload.products.length !== trialIds.size) {
-      throw new Error('Invalid trial records');
-    }
-    const records = new Map();
-    for (const product of payload.products) {
-      const { catalogId, sheetId, row, source, name, no, supplierSku, tab } = product;
-      if (!trialIds.has(catalogId) || records.has(catalogId) || !Number.isSafeInteger(sheetId) ||
-          sheetId < 0 || !Number.isSafeInteger(row) || row < 1) throw new Error('Unexpected trial record');
-      const href = new URL(payload.sources?.[source]?.url);
-      if (href.origin !== 'https://docs.google.com' ||
-          !/^\/spreadsheets\/d\/[A-Za-z0-9_-]+\/edit$/.test(href.pathname)) throw new Error('Unexpected source URL');
-      href.hash = 'gid=' + sheetId + '&range=B' + row;
-      records.set(catalogId, {
-        href: href.toString(),
-        sku: typeof supplierSku === 'string' ? supplierSku : '',
-        searchText: [name, 'no' + no, supplierSku, tab].join(' '),
-      });
-    }
-    return records;
-  }
-
   function displayDate(date) {
     const [year, month, day] = date.split('-').map(Number);
     return year + ' 年 ' + month + ' 月 ' + day + ' 日';
   }
 
   function home() {
-    let trialActive = viewParams.get('trial') === 'toys';
-    let sourceRecords = new Map();
-    const trialIds = new Set(ordered.filter((product) => product.category === '玩具').slice(0, 10).map((product) => product.id));
+    const linked = new Map();
     const hero = element('section', 'catalog-heading shell');
     hero.append(element('h1', '', '新品批發目錄'));
     const availability = element('p', 'catalog-date', '大陸直發 · 無本地現貨');
@@ -335,23 +308,9 @@
     catalog.setAttribute('aria-label', '搜尋和分類');
     const controls = element('div', 'controls');
     const { search, input } = searchField('搜尋品名或編號，空格分隔', '搜尋品名或商品編號，空格分隔關鍵字');
-    if (trialActive) {
-      input.placeholder = '搜尋品名、編號或供應商貨號';
-      input.setAttribute('aria-label', '搜尋品名、商品編號或供應商貨號，空格分隔關鍵字');
-    }
     const filters = element('div', 'filters');
     filters.setAttribute('aria-label', '商品分類');
-    const toyTrial = element('div', 'toy-trial-entry');
-    const trialHref = catalogUrl();
-    trialHref.searchParams.set('trial', 'toys');
-    const toyHref = catalogUrl();
-    toyHref.searchParams.set('category', 'toys');
-    const trialLink = element('a', 'button', trialActive ? '返回玩具分類' : '試用商品搜尋');
-    trialLink.href = (trialActive ? toyHref : trialHref).toString();
-    const trialStatus = element('span', '', '玩具分類由新到舊前 10 款');
-    trialStatus.setAttribute('role', 'status');
-    toyTrial.append(trialLink, trialStatus);
-    controls.append(search, filters, toyTrial);
+    controls.append(search, filters);
     const summary = element('p', 'results-label');
     summary.setAttribute('role', 'status');
     const listInfo = element('div', 'list-info');
@@ -384,22 +343,19 @@
     catalog.append(listInfo, sheet, empty);
     if (latestDate) catalog.append(element('p', 'quote-note', '整箱估算＝批發單價 × 箱入數。實際報價請用 LINE 確認。'));
 
-    let selectedCategory = trialActive || viewParams.get('category') === 'toys' ? '玩具' : '';
+    let selectedCategory = viewParams.get('category') === 'toys' ? '玩具' : '';
     function renderResults() {
-      const records = trialActive ? sourceRecords : null;
       const terms = searchTerms(input.value);
-      const exactKey = trialActive ? searchKey(input.value) : '';
+      const exactKey = searchKey(input.value);
       const matching = (sort.value === 'oldest' ? oldestFirst : ordered).filter((product) =>
         (!selectedCategory || product.category === selectedCategory) &&
-        (!trialActive || trialIds.has(product.id)) &&
-        matchesSearch(product, terms, records?.get(product.id), exactKey)
+        matchesSearch(product, terms, linked.get(product.code), exactKey)
       );
-      list.replaceChildren(...matching.map((product) => quoteRow(product, selection, records?.get(product.id)?.href)));
-      summary.textContent = '共 ' + matching.length + ' 款商品';
-      toyTrial.hidden = selectedCategory !== '玩具';
+      list.replaceChildren(...matching.map((product) => quoteRow(product, selection, linked.get(product.code)?.href)));
+      summary.textContent = '大陸直發目錄 · ' + matching.length + ' 款商品';
       sheet.hidden = matching.length === 0;
       empty.hidden = matching.length > 0;
-      empty.textContent = ordered.length ? '找不到符合的商品，試試其他關鍵字或分類。' : '目前沒有新品。';
+      empty.textContent = ordered.length ? '直發目錄中沒有符合的商品。' : '目前沒有新品。';
     }
 
     for (const category of ['', ...categories]) {
@@ -407,15 +363,6 @@
       button.type = 'button';
       button.setAttribute('aria-pressed', String(category === selectedCategory));
       button.addEventListener('click', () => {
-        if (trialActive && category !== '玩具') {
-          trialActive = false;
-          history.replaceState(null, '', catalogUrl());
-          input.placeholder = '搜尋品名或編號，空格分隔';
-          input.setAttribute('aria-label', '搜尋品名或商品編號，空格分隔關鍵字');
-          trialLink.href = trialHref.toString();
-          trialLink.textContent = '試用商品搜尋';
-          trialStatus.textContent = '玩具分類由新到舊前 10 款';
-        }
         selectedCategory = category;
         for (const item of filters.children) item.setAttribute('aria-pressed', String(item === button));
         renderResults();
@@ -426,14 +373,7 @@
     sort.addEventListener('change', renderResults);
     app.replaceChildren(hero, catalog);
     renderResults();
-    if (trialActive) {
-      loadTrialSources(trialIds).then((records) => {
-        sourceRecords = records;
-        if (trialActive) renderResults();
-      }).catch(() => {
-        if (trialActive) trialStatus.textContent = '玩具前 10 款 · 供應商貨號與原表連結暫時無法載入';
-      });
-    }
+    window.mountCloudQuotes?.({input,controls,rerender:renderResults,linked});
   }
 
   function showNotice(message) {

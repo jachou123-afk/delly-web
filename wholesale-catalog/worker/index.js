@@ -1,3 +1,4 @@
+import { quotesResponse } from './cloud-quotes.js';
 import { AdSelectionZipError, makeAdSelectionZip } from './ad-selection-zip.js';
 import { adCoverOverlaps } from './ad-cover-overlap.js';
 import { internalProductSearch } from './internal-product-index.js';
@@ -293,6 +294,7 @@ export function createWorker(loadCatalog = loadAssetCatalog) {
   return {
     async fetch(request, env) {
       const url = new URL(request.url);
+      if (url.pathname === '/api/owner/quotes') return quotesResponse(request, env, ownerSignedIn(request, env));
       const staffAccess = getStaffAccessResponse(request, env, url, {
         ownerSignedIn, stockProductIndex, withAvailableStock,
         loadMainland: (bindings, origin) => assetJson(bindings, origin, '/catalog-data.js', 'catalogProducts'),
